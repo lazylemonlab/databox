@@ -15,11 +15,17 @@ const caseDups = names.filter((n, i) => {
   const lower = names.map((x) => x.toLowerCase());
   return lower.indexOf(n.toLowerCase()) !== i;
 });
+const missingCoords = t.areas
+  .filter((a) => !Number.isFinite(a.lat) || !Number.isFinite(a.lon))
+  .map((a) => a.name);
 
 console.log(`city      ${t.city}, ${t.state} (${t.country?.code})`);
 console.log(`areas     ${names.length}  (file areaCount ${t.areaCount})`);
 console.log(`duplicates ${dups.length ? JSON.stringify(dups) : 'none'}`);
 console.log(`case-dups  ${caseDups.length ? JSON.stringify(caseDups) : 'none'}`);
+console.log(
+  `missing coords ${missingCoords.length ? `${missingCoords.length} (${missingCoords.join(' | ')})` : 'none'}`,
+);
 console.log(`with children ${t.areas.some((a) => a.children) ? 'YES (unexpected)' : 'none (flat as intended)'}`);
 console.log(`updated   ${t.updatedAt}`);
 console.log(`source    ${t.source}`);
@@ -35,4 +41,6 @@ if (process.argv.includes('--list')) {
 if (t.squareCandidates?.length) {
   console.log(`\nsquare candidates (not included): ${t.squareCandidates.join(' | ')}`);
 }
-if (dups.length || caseDups.length) process.exitCode = 1;
+if (dups.length || caseDups.length || (process.argv.includes('--strict') && missingCoords.length)) {
+  process.exitCode = 1;
+}

@@ -6,37 +6,57 @@
   },
   "city": "Kolkata",
   "state": "West Bengal",
-  "updatedAt": "2026-09-17",
+  "updatedAt": "2026-12-20",
   "areas": [
     {
-      "name": "Salt Lake"
+      "name": "Salt Lake",
+      "lat": 22.581838,
+      "lon": 88.432329
     },
     {
-      "name": "New Town"
+      "name": "New Town",
+      "lat": 22.588283,
+      "lon": 88.473448
     },
     {
-      "name": "Park Street"
+      "name": "Park Street",
+      "lat": 22.549781,
+      "lon": 88.357153
     },
     {
-      "name": "Behala"
+      "name": "Behala",
+      "lat": 22.501572,
+      "lon": 88.320944
     },
     {
-      "name": "Dum Dum"
+      "name": "Dum Dum",
+      "lat": 22.625396,
+      "lon": 88.399033
     },
     {
-      "name": "Ballygunge"
+      "name": "Ballygunge",
+      "lat": 22.528034,
+      "lon": 88.365908
     },
     {
-      "name": "Jadavpur"
+      "name": "Jadavpur",
+      "lat": 22.495161,
+      "lon": 88.374196
     },
     {
-      "name": "Lake Town"
+      "name": "Lake Town",
+      "lat": 22.604965,
+      "lon": 88.404001
     },
     {
-      "name": "Garia"
+      "name": "Garia",
+      "lat": 22.465828,
+      "lon": 88.399182
     },
     {
-      "name": "Howrah"
+      "name": "Howrah",
+      "lat": 22.566991,
+      "lon": 88.298516
     }
   ]
 }

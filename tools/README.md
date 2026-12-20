@@ -2,17 +2,20 @@
 
 Four commands. The city is always an **argument** (`tools/cities.json` is the
 registry); no city-specific script files exist. Only `overrides/<slug>.mjs` is
-per-city, and it is optional.
+per-city, and it is optional. A fifth helper (`geocode-areas.mjs`) fills
+coordinates for hand-curated city files that never went through Overpass.
 
 ```bash
-node tools/fetch-city.mjs pune            # Overpass -> _incoming/pune.areas.json (+ squares)
+node tools/fetch-city.mjs pune            # Overpass -> _incoming/pune.areas.json (+ squares, with lat/lon)
 node tools/transform-city.mjs pune        # raw + overrides -> _incoming/pune.transformed.json  (REVIEW)
-node tools/inspect-city.mjs pune --list   # reviewer: counts, duplicates, flat check
+node tools/inspect-city.mjs pune --list   # reviewer: counts, duplicates, flat check, missing coords (--strict fails on any)
 node tools/promote-city.mjs pune          # write geo/ + bump manifests   (--dry-run to preview)
+node tools/geocode-areas.mjs ahmedabad    # curated file only: Overpass name lookup + Nominatim fallback -> lat/lon
 ```
 
 Flow: **fetch → transform → inspect → promote**. `_incoming/` is scratch
-(gitignored); `geo/` is only ever written by `promote-city.mjs`.
+(gitignored); `geo/` is written by `promote-city.mjs` (pipeline output) and
+`geocode-areas.mjs` (coordinates for hand-curated city files).
 
 ## Layout
 
@@ -23,6 +26,7 @@ tools/
   transform-city.mjs    filter + fold + merge + manual -> flat areas (no children)
   inspect-city.mjs      validate transformed output before promoting
   promote-city.mjs      copy to geo/countries/<CC>/cities/<slug>.json + update manifests
+  geocode-areas.mjs     fill lat/lon on a hand-curated city file (Overpass, Nominatim fallback)
   lib/
     city.mjs            registry lookup + every path (single source of truth)
     names.mjs           normKey (dup detection) / foldKey (merge) / titleCase
@@ -44,9 +48,9 @@ tools/
 | `canonical`    | `{ foldedKey: "Display Name" }` — forces the spelling you want             |
 | `keepVillages` | names to keep instead of dropping (absorbed fringe); matched by folded key |
 | `drop`         | names that are not standalone areas (e.g. a township inside a bigger area) |
-| `manual`       | `[{ name }]` — areas with no OSM source (chowks etc.), appended flat       |
+| `manual`       | `[{ name, lat?, lon? }]` — areas with no OSM source (chowks etc.), appended flat |
 
-**Area is the last level.** Output is always flat `{ name }` — no `children`,
+**Area is the last level.** Output is always flat `{ name, lat, lon }` — no `children`,
 no `nest`. If you ever need micro-level nesting, add it deliberately as a schema
 change (see `geo/README.md`), not via an override.
 

@@ -6,37 +6,57 @@
   },
   "city": "Delhi",
   "state": "Delhi",
-  "updatedAt": "2026-09-17",
+  "updatedAt": "2026-12-20",
   "areas": [
     {
-      "name": "Laxmi Nagar"
+      "name": "Laxmi Nagar",
+      "lat": 28.630712,
+      "lon": 77.27732
     },
     {
-      "name": "Karol Bagh"
+      "name": "Karol Bagh",
+      "lat": 28.645038,
+      "lon": 77.188942
     },
     {
-      "name": "Rohini"
+      "name": "Rohini",
+      "lat": 28.723461,
+      "lon": 77.098807
     },
     {
-      "name": "Dwarka"
+      "name": "Dwarka",
+      "lat": 28.589983,
+      "lon": 77.045153
     },
     {
-      "name": "Saket"
+      "name": "Saket",
+      "lat": 28.523125,
+      "lon": 77.207692
     },
     {
-      "name": "Lajpat Nagar"
+      "name": "Lajpat Nagar",
+      "lat": 28.571404,
+      "lon": 77.243435
     },
     {
-      "name": "Uttam Nagar"
+      "name": "Uttam Nagar",
+      "lat": 28.621523,
+      "lon": 77.061106
     },
     {
-      "name": "Malviya Nagar"
+      "name": "Malviya Nagar",
+      "lat": 28.531995,
+      "lon": 77.208035
     },
     {
-      "name": "Janakpuri"
+      "name": "Janakpuri",
+      "lat": 28.61964,
+      "lon": 77.087891
     },
     {
-      "name": "Pitampura"
+      "name": "Pitampura",
+      "lat": 28.69937,
+      "lon": 77.131625
     }
   ]
 }

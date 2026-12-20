@@ -30,9 +30,13 @@ Cities with no areas yet have no file (manifest lookup misses → free-text mode
 ## Node shape (recursive, same at every level)
 
 ```jsonc
-{ "name": "Hinjewadi", "children": [{ "name": "Hinjewadi Phase 1" }] }
-// leaf: { "name": "Baner" }   — children omitted or []
+{ "name": "Hinjewadi", "lat": 18.5913, "lon": 73.7389, "children": [{ "name": "Hinjewadi Phase 1" }] }
+// leaf: { "name": "Baner", "lat": 18.559, "lon": 73.7773 }   — children omitted or []
 ```
+
+- `lat` / `lon` are the mean of the OSM `center` of every element merged into
+  that area. They can be `null` for manual entries (no OSM source); consumers
+  treat missing coordinates as "no point" (e.g. skip it as a radius centre).
 
 - `IN.json`: `states[] -> cities[{ name }]`. State/city are just *levels* — a
   state-first app reads level 1, Roomingo reads city then lazy-loads areas.

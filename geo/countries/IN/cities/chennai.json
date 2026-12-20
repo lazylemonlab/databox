@@ -6,37 +6,57 @@
   },
   "city": "Chennai",
   "state": "Tamil Nadu",
-  "updatedAt": "2026-09-17",
+  "updatedAt": "2026-12-20",
   "areas": [
     {
-      "name": "Velachery"
+      "name": "Velachery",
+      "lat": 12.973535,
+      "lon": 80.222528
     },
     {
-      "name": "Adyar"
+      "name": "Adyar",
+      "lat": 13.006472,
+      "lon": 80.256074
     },
     {
-      "name": "Anna Nagar"
+      "name": "Anna Nagar",
+      "lat": 13.14781,
+      "lon": 80.261185
     },
     {
-      "name": "T. Nagar"
+      "name": "T. Nagar",
+      "lat": 13.040788,
+      "lon": 80.237723
     },
     {
-      "name": "Porur"
+      "name": "Porur",
+      "lat": 13.032458,
+      "lon": 80.158286
     },
     {
-      "name": "Thiruvanmiyur"
+      "name": "Thiruvanmiyur",
+      "lat": 12.986388,
+      "lon": 80.26121
     },
     {
-      "name": "Tambaram"
+      "name": "Tambaram",
+      "lat": 12.902838,
+      "lon": 80.136047
     },
     {
-      "name": "Guindy"
+      "name": "Guindy",
+      "lat": 13.009234,
+      "lon": 80.213053
     },
     {
-      "name": "KK Nagar"
+      "name": "KK Nagar",
+      "lat": 13.195393,
+      "lon": 80.161027
     },
     {
-      "name": "OMR"
+      "name": "OMR",
+      "lat": 12.953382,
+      "lon": 80.240874
     }
   ]
 }

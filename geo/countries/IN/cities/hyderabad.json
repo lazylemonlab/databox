@@ -6,37 +6,57 @@
   },
   "city": "Hyderabad",
   "state": "Telangana",
-  "updatedAt": "2026-09-17",
+  "updatedAt": "2026-12-20",
   "areas": [
     {
-      "name": "Madhapur"
+      "name": "Madhapur",
+      "lat": 17.437041,
+      "lon": 78.398588
     },
     {
-      "name": "Kondapur"
+      "name": "Kondapur",
+      "lat": 17.458791,
+      "lon": 78.373056
     },
     {
-      "name": "Kukatpally"
+      "name": "Kukatpally",
+      "lat": 17.48677,
+      "lon": 78.41034
     },
     {
-      "name": "Dilsukhnagar"
+      "name": "Dilsukhnagar",
+      "lat": 17.368517,
+      "lon": 78.523735
     },
     {
-      "name": "Begumpet"
+      "name": "Begumpet",
+      "lat": 17.439306,
+      "lon": 78.458247
     },
     {
-      "name": "Ameerpet"
+      "name": "Ameerpet",
+      "lat": 17.436206,
+      "lon": 78.446181
     },
     {
-      "name": "Miyapur"
+      "name": "Miyapur",
+      "lat": 17.496863,
+      "lon": 78.369773
     },
     {
-      "name": "LB Nagar"
+      "name": "LB Nagar",
+      "lat": 17.348675,
+      "lon": 78.550281
     },
     {
-      "name": "Uppal"
+      "name": "Uppal",
+      "lat": 17.414877,
+      "lon": 78.53485
     },
     {
-      "name": "Secunderabad"
+      "name": "Secunderabad",
+      "lat": 17.448641,
+      "lon": 78.503717
     }
   ]
 }

@@ -6,37 +6,57 @@
   },
   "city": "Ahmedabad",
   "state": "Gujarat",
-  "updatedAt": "2026-09-17",
+  "updatedAt": "2026-12-20",
   "areas": [
     {
-      "name": "Satellite"
+      "name": "Satellite",
+      "lat": 23.025036,
+      "lon": 72.529305
     },
     {
-      "name": "Vastrapur"
+      "name": "Vastrapur",
+      "lat": 23.023996,
+      "lon": 72.523239
     },
     {
-      "name": "Navrangpura"
+      "name": "Navrangpura",
+      "lat": 23.035794,
+      "lon": 72.564264
     },
     {
-      "name": "Bopal"
+      "name": "Bopal",
+      "lat": 23.026535,
+      "lon": 72.469265
     },
     {
-      "name": "Naranpura"
+      "name": "Naranpura",
+      "lat": 23.056713,
+      "lon": 72.550858
     },
     {
-      "name": "Maninagar"
+      "name": "Maninagar",
+      "lat": 22.99787,
+      "lon": 72.608183
     },
     {
-      "name": "Thaltej"
+      "name": "Thaltej",
+      "lat": 23.049549,
+      "lon": 72.5153
     },
     {
-      "name": "Gota"
+      "name": "Gota",
+      "lat": 23.101,
+      "lon": 72.540836
     },
     {
-      "name": "Paldi"
+      "name": "Paldi",
+      "lat": 23.017241,
+      "lon": 72.562946
     },
     {
-      "name": "Chandkheda"
+      "name": "Chandkheda",
+      "lat": 23.111415,
+      "lon": 72.583051
     }
   ]
 }

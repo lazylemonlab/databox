@@ -56,21 +56,39 @@ async function overpass(key) {
 }
 
 const pickName = (el) => el.tags?.['name:en'] ?? el.tags?.name ?? null;
+const round6 = (v) => Math.round(v * 1e6) / 1e6;
 
-/** Collapse raw OSM elements into [{ name, hits, kinds }] sorted A-Z. */
+/**
+ * Collapse raw OSM elements into [{ name, hits, kinds, lat, lon }] sorted A-Z.
+ * `out center tags` gives nodes a lat/lon and ways/relations a center; repeated
+ * hits for one name are averaged into a single representative point.
+ */
 function summarize(elements) {
   const seen = new Map();
   for (const el of elements ?? []) {
     const name = pickName(el);
     if (!name || name.length < 2) continue;
     const k = normKey(name);
-    if (!seen.has(k)) seen.set(k, { name, hits: 0, kinds: new Set() });
+    if (!seen.has(k)) seen.set(k, { name, hits: 0, kinds: new Set(), latSum: 0, lonSum: 0, coords: 0 });
     const e = seen.get(k);
     e.hits += 1;
     if (el.tags?.place) e.kinds.add(el.tags.place);
+    const lat = el.lat ?? el.center?.lat;
+    const lon = el.lon ?? el.center?.lon;
+    if (Number.isFinite(lat) && Number.isFinite(lon)) {
+      e.latSum += lat;
+      e.lonSum += lon;
+      e.coords += 1;
+    }
   }
   return [...seen.values()]
-    .map((e) => ({ name: e.name, hits: e.hits, kinds: [...e.kinds].sort() }))
+    .map((e) => ({
+      name: e.name,
+      hits: e.hits,
+      kinds: [...e.kinds].sort(),
+      lat: e.coords ? round6(e.latSum / e.coords) : null,
+      lon: e.coords ? round6(e.lonSum / e.coords) : null,
+    }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 

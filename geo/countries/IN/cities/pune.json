@@ -6,336 +6,564 @@
   },
   "city": "Pune",
   "state": "Maharashtra",
-  "updatedAt": "2026-09-17",
+  "updatedAt": "2026-12-20",
   "source": "OSM Overpass one-shot (bbox 18.25,73.65,18.75,74.10) + tools/overrides/pune.json.mjs",
-  "areaCount": 109,
+  "areaCount": 111,
   "areas": [
     {
-      "name": "Ajmera"
+      "name": "Ajmera",
+      "lat": 18.633712,
+      "lon": 73.814069
     },
     {
-      "name": "Aundh"
+      "name": "Aundh",
+      "lat": 18.561883,
+      "lon": 73.810196
     },
     {
-      "name": "Balewadi"
+      "name": "Balewadi",
+      "lat": 18.582027,
+      "lon": 73.768983
     },
     {
-      "name": "Balewadi High Street"
+      "name": "Balewadi High Street",
+      "lat": 18.570719,
+      "lon": 73.774308
     },
     {
-      "name": "Baner"
+      "name": "Baner",
+      "lat": 18.559484,
+      "lon": 73.786021
     },
     {
-      "name": "Bavdhan"
+      "name": "Bavdhan",
+      "lat": 18.514187,
+      "lon": 73.772747
     },
     {
-      "name": "Bavdhan Budruk"
+      "name": "Bavdhan Budruk",
+      "lat": 18.521866,
+      "lon": 73.765131
     },
     {
-      "name": "Bhosari"
+      "name": "Bhosari",
+      "lat": 18.621009,
+      "lon": 73.85013
     },
     {
-      "name": "Bhujbal Chowk"
+      "name": "Bhujbal Chowk",
+      "lat": 18.5978,
+      "lon": 73.760753
     },
     {
-      "name": "Blue Ridge Town"
+      "name": "Blue Ridge Town",
+      "lat": 18.578246,
+      "lon": 73.737464
     },
     {
-      "name": "Chakankar Mala"
+      "name": "Chakankar Mala",
+      "lat": 18.567609,
+      "lon": 73.782056
     },
     {
-      "name": "Chidoba Nagar"
+      "name": "Chidoba Nagar",
+      "lat": 18.584616,
+      "lon": 73.74496
     },
     {
-      "name": "Chinchwad"
+      "name": "Chinchwad",
+      "lat": 18.631581,
+      "lon": 73.78546
     },
     {
-      "name": "Dagadupatil Nagar"
+      "name": "Dagadupatil Nagar",
+      "lat": 18.612681,
+      "lon": 73.777907
     },
     {
-      "name": "Dasar"
+      "name": "Dasar",
+      "lat": 18.573061,
+      "lon": 73.777909
     },
     {
-      "name": "Dattawadi"
+      "name": "Dattawadi",
+      "lat": 18.561262,
+      "lon": 73.76685
     },
     {
-      "name": "Deccan Gymkhana"
+      "name": "Deccan Gymkhana",
+      "lat": 18.515893,
+      "lon": 73.84116
     },
     {
-      "name": "Dhanori"
+      "name": "Dhanori",
+      "lat": 18.590671,
+      "lon": 73.891319
     },
     {
-      "name": "Dobarwadi"
+      "name": "Dobarwadi",
+      "lat": 18.517596,
+      "lon": 73.903826
     },
     {
-      "name": "Erandwane"
+      "name": "Erandwane",
+      "lat": 18.508749,
+      "lon": 73.831843
     },
     {
-      "name": "Fatima Nagar"
+      "name": "Fatima Nagar",
+      "lat": 18.50451,
+      "lon": 73.902129
     },
     {
-      "name": "Gandhipeth"
+      "name": "Gandhipeth",
+      "lat": 18.627167,
+      "lon": 73.780509
     },
     {
-      "name": "Ganesh Nagar"
+      "name": "Ganesh Nagar",
+      "lat": 18.592712,
+      "lon": 73.862597
     },
     {
-      "name": "Ganesh Peth"
+      "name": "Ganesh Peth",
+      "lat": 18.515422,
+      "lon": 73.864737
     },
     {
-      "name": "Ghorpuri"
+      "name": "Ghorpuri",
+      "lat": 18.526854,
+      "lon": 73.900096
     },
     {
-      "name": "Gopalpatti"
+      "name": "Gopalpatti",
+      "lat": 18.509726,
+      "lon": 73.965089
     },
     {
-      "name": "Guruwar Peth"
+      "name": "Guruwar Peth",
+      "lat": 18.511359,
+      "lon": 73.85762
     },
     {
-      "name": "Harinagar"
+      "name": "Harinagar",
+      "lat": 18.55135,
+      "lon": 73.908235
     },
     {
-      "name": "Hinjewadi"
+      "name": "Hinjewadi",
+      "lat": 18.592753,
+      "lon": 73.738215
     },
     {
-      "name": "Hinjewadi Phase 1"
+      "name": "Hinjewadi Phase 1",
+      "lat": 18.591033,
+      "lon": 73.735297
     },
     {
-      "name": "Hinjewadi Phase 2"
+      "name": "Hinjewadi Phase 2",
+      "lat": 18.593828,
+      "lon": 73.707911
     },
     {
-      "name": "Hinjewadi Phase 3"
+      "name": "Hinjewadi Phase 3",
+      "lat": 18.586088,
+      "lon": 73.687338
     },
     {
-      "name": "Hirai Sitai Vasti"
+      "name": "Hirai Sitai Vasti",
+      "lat": 18.587345,
+      "lon": 73.75323
     },
     {
-      "name": "Jagtap Nagar"
+      "name": "Jagtap Nagar",
+      "lat": 18.615186,
+      "lon": 73.781581
     },
     {
-      "name": "Jai Malhar Nagar"
+      "name": "Jai Malhar Nagar",
+      "lat": 18.607178,
+      "lon": 73.779088
     },
     {
-      "name": "Kalewadi"
+      "name": "Kalewadi",
+      "lat": 18.505664,
+      "lon": 73.90249
     },
     {
-      "name": "Kalyani Nagar"
+      "name": "Kalyani Nagar",
+      "lat": 18.548138,
+      "lon": 73.902551
     },
     {
-      "name": "Karve Nagar"
+      "name": "Karve Nagar",
+      "lat": 18.489421,
+      "lon": 73.821347
     },
     {
-      "name": "Kasarwadi"
+      "name": "Kasarwadi",
+      "lat": 18.601277,
+      "lon": 73.823698
     },
     {
-      "name": "Kasba Peth"
+      "name": "Kasba Peth",
+      "lat": 18.521911,
+      "lon": 73.858268
     },
     {
-      "name": "Kaspate Vasti"
+      "name": "Kaspate Vasti",
+      "lat": 18.593021,
+      "lon": 73.77287
     },
     {
-      "name": "Katraj"
+      "name": "Katraj",
+      "lat": 18.453679,
+      "lon": 73.85632
     },
     {
-      "name": "Kaverinagar"
+      "name": "Kaverinagar",
+      "lat": 18.606495,
+      "lon": 73.772898
     },
     {
-      "name": "Keshav Nagar"
+      "name": "Keshav Nagar",
+      "lat": 18.532266,
+      "lon": 73.938384
     },
     {
-      "name": "Khadakwasla"
+      "name": "Khadakwasla",
+      "lat": 18.439243,
+      "lon": 73.775766
     },
     {
-      "name": "Kharadi"
+      "name": "Kharadi",
+      "lat": 18.551276,
+      "lon": 73.941658
     },
     {
-      "name": "Kondhwa"
+      "name": "Kondhwa",
+      "lat": 18.477991,
+      "lon": 73.894063
     },
     {
-      "name": "Krushna Nagar"
+      "name": "Krushna Nagar",
+      "lat": 18.473919,
+      "lon": 73.917831
     },
     {
-      "name": "Kumbharwada"
+      "name": "Kumbharwada",
+      "lat": 18.342307,
+      "lon": 74.032527
     },
     {
-      "name": "Laxmi Chowk"
+      "name": "Laxmi Chowk",
+      "lat": null,
+      "lon": null
     },
     {
-      "name": "Mandalay Lines"
+      "name": "Mahalunge",
+      "lat": 18.573318,
+      "lon": 73.755814
     },
     {
-      "name": "Mangalwar Peth"
+      "name": "Mandalay Lines",
+      "lat": 18.549488,
+      "lon": 73.842405
     },
     {
-      "name": "Manik Baug"
+      "name": "Mangalwar Peth",
+      "lat": 18.524339,
+      "lon": 73.859208
     },
     {
-      "name": "Manjari Budruk"
+      "name": "Manik Baug",
+      "lat": 18.474885,
+      "lon": 73.821084
     },
     {
-      "name": "Marutrao Gaikwad Nagar"
+      "name": "Manjari Budruk",
+      "lat": 18.518486,
+      "lon": 73.977411
     },
     {
-      "name": "Mavale Vasti"
+      "name": "Marutrao Gaikwad Nagar",
+      "lat": 18.556859,
+      "lon": 73.809628
     },
     {
-      "name": "Mohan Nagar"
+      "name": "Mavale Vasti",
+      "lat": 18.490629,
+      "lon": 73.816205
     },
     {
-      "name": "More Wasti"
+      "name": "Mohan Nagar",
+      "lat": 18.557918,
+      "lon": 73.765964
     },
     {
-      "name": "Mukund Nagar"
+      "name": "More Wasti",
+      "lat": 18.671308,
+      "lon": 73.797328
     },
     {
-      "name": "Mundhwa"
+      "name": "Mukund Nagar",
+      "lat": 18.495217,
+      "lon": 73.866224
     },
     {
-      "name": "Narayan Peth"
+      "name": "Mundhwa",
+      "lat": 18.534322,
+      "lon": 73.929826
     },
     {
-      "name": "Navi Peth"
+      "name": "Narayan Peth",
+      "lat": 18.515579,
+      "lon": 73.851077
     },
     {
-      "name": "Nigdi"
+      "name": "Navi Peth",
+      "lat": 18.50927,
+      "lon": 73.84415
     },
     {
-      "name": "Old Sangvi"
+      "name": "Nigdi",
+      "lat": 18.660767,
+      "lon": 73.777826
     },
     {
-      "name": "Pallod Farms"
+      "name": "Old Sangvi",
+      "lat": 18.574108,
+      "lon": 73.820377
     },
     {
-      "name": "Panchavati"
+      "name": "Pallod Farms",
+      "lat": 18.558611,
+      "lon": 73.79622
     },
     {
-      "name": "Parkhe Vasti"
+      "name": "Panchavati",
+      "lat": 18.501747,
+      "lon": 73.833651
     },
     {
-      "name": "Pashan"
+      "name": "Parkhe Vasti",
+      "lat": 18.589917,
+      "lon": 73.752389
     },
     {
-      "name": "Pawar Nagar"
+      "name": "Pashan",
+      "lat": 18.53867,
+      "lon": 73.795254
     },
     {
-      "name": "Pimple Gurav"
+      "name": "Pawar Nagar",
+      "lat": 18.606851,
+      "lon": 73.774291
     },
     {
-      "name": "Pimple Nilakh"
+      "name": "Pimple Gurav",
+      "lat": 18.587446,
+      "lon": 73.821308
     },
     {
-      "name": "Pimple Saudagar"
+      "name": "Pimple Nilakh",
+      "lat": 18.569661,
+      "lon": 73.794051
     },
     {
-      "name": "Pimpri"
+      "name": "Pimple Saudagar",
+      "lat": 18.598155,
+      "lon": 73.797766
     },
     {
-      "name": "Pirangut"
+      "name": "Pimpri",
+      "lat": 18.613424,
+      "lon": 73.80292
     },
     {
-      "name": "Pune Cantonment"
+      "name": "Pirangut",
+      "lat": 18.511282,
+      "lon": 73.679007
     },
     {
-      "name": "Rahatani"
+      "name": "Pune Cantonment",
+      "lat": 18.510907,
+      "lon": 73.885102
     },
     {
-      "name": "Ramwadi"
+      "name": "Rahatani",
+      "lat": 18.602483,
+      "lon": 73.79599
     },
     {
-      "name": "Ravet"
+      "name": "Ramwadi",
+      "lat": 18.558009,
+      "lon": 73.911164
     },
     {
-      "name": "Sadashiv Peth"
+      "name": "Ravet",
+      "lat": 18.643269,
+      "lon": 73.745056
     },
     {
-      "name": "Sahakar Nagar"
+      "name": "Sadashiv Peth",
+      "lat": 18.510776,
+      "lon": 73.850215
     },
     {
-      "name": "Sakhare Vasti"
+      "name": "Sahakar Nagar",
+      "lat": 18.49008,
+      "lon": 73.84753
     },
     {
-      "name": "Shaniwar Peth"
+      "name": "Sakhare Vasti",
+      "lat": 18.587695,
+      "lon": 73.741356
     },
     {
-      "name": "Shankar Kalat Nagar"
+      "name": "Shaniwar Peth",
+      "lat": 18.519284,
+      "lon": 73.852486
     },
     {
-      "name": "Shankar Maharaj Vasahat"
+      "name": "Shankar Kalat Nagar",
+      "lat": 18.604093,
+      "lon": 73.754065
     },
     {
-      "name": "Shelke Nagar"
+      "name": "Shankar Maharaj Vasahat",
+      "lat": 18.471115,
+      "lon": 73.855615
     },
     {
-      "name": "Shiv Nagar"
+      "name": "Shelke Nagar",
+      "lat": 18.460777,
+      "lon": 73.823687
     },
     {
-      "name": "Shivaji Chowk"
+      "name": "Shiv Nagar",
+      "lat": 18.60948,
+      "lon": 73.775853
     },
     {
-      "name": "Shivajinagar"
+      "name": "Shivaji Chowk",
+      "lat": null,
+      "lon": null
     },
     {
-      "name": "Shivane"
+      "name": "Shivajinagar",
+      "lat": 18.529459,
+      "lon": 73.847825
     },
     {
-      "name": "Shivtirth Nagar"
+      "name": "Shivane",
+      "lat": 18.467041,
+      "lon": 73.793065
     },
     {
-      "name": "Shukrawar Peth"
+      "name": "Shivtirth Nagar",
+      "lat": 18.60986,
+      "lon": 73.77659
     },
     {
-      "name": "Somwar Peth"
+      "name": "Shukrawar Peth",
+      "lat": 18.511354,
+      "lon": 73.854011
     },
     {
-      "name": "Sus"
+      "name": "Somwar Peth",
+      "lat": 18.522075,
+      "lon": 73.865239
     },
     {
-      "name": "Swargate"
+      "name": "Sus",
+      "lat": 18.553913,
+      "lon": 73.753316
     },
     {
-      "name": "Thergaon"
+      "name": "Swargate",
+      "lat": 18.501038,
+      "lon": 73.858497
     },
     {
-      "name": "Tingrenagar"
+      "name": "Thergaon",
+      "lat": 18.609275,
+      "lon": 73.772937
     },
     {
-      "name": "Tukai Nagar"
+      "name": "Tingrenagar",
+      "lat": 18.576638,
+      "lon": 73.893658
     },
     {
-      "name": "Vadgaon Budruk"
+      "name": "Tukai Nagar",
+      "lat": 18.473801,
+      "lon": 73.827703
     },
     {
-      "name": "Vanadeva Nagar"
+      "name": "Vadgaon Budruk",
+      "lat": 18.467497,
+      "lon": 73.825365
     },
     {
-      "name": "Vasant Vihar"
+      "name": "Vanadeva Nagar",
+      "lat": 18.616025,
+      "lon": 73.770372
     },
     {
-      "name": "Viman Nagar"
+      "name": "Vasant Vihar",
+      "lat": 18.559708,
+      "lon": 73.773795
     },
     {
-      "name": "Vinayak Nagar"
+      "name": "Viman Nagar",
+      "lat": 18.570388,
+      "lon": 73.913334
     },
     {
-      "name": "Vishal Nagar"
+      "name": "Vinayak Nagar",
+      "lat": 18.584317,
+      "lon": 73.815494
     },
     {
-      "name": "Vishrantwadi"
+      "name": "Vishal Nagar",
+      "lat": 18.585322,
+      "lon": 73.782938
     },
     {
-      "name": "Wakad"
+      "name": "Vishrantwadi",
+      "lat": 18.57263,
+      "lon": 73.87825
     },
     {
-      "name": "Wanawadi"
+      "name": "Wakad",
+      "lat": 18.60225,
+      "lon": 73.764445
     },
     {
-      "name": "Warje"
+      "name": "Wakad Chowk",
+      "lat": 18.589632,
+      "lon": 73.761002
     },
     {
-      "name": "Yerawada"
+      "name": "Wanawadi",
+      "lat": 18.488368,
+      "lon": 73.898667
     },
     {
-      "name": "Yewalewadi"
+      "name": "Warje",
+      "lat": 18.482044,
+      "lon": 73.800171
+    },
+    {
+      "name": "Yerawada",
+      "lat": 18.558685,
+      "lon": 73.895495
+    },
+    {
+      "name": "Yewalewadi",
+      "lat": 18.435828,
+      "lon": 73.896364
     }
   ]
 }
