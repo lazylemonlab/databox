@@ -12,8 +12,22 @@ export const INCOMING_DIR = join(ROOT, '_incoming');
 
 const REGISTRY_FILE = join(TOOLS_DIR, 'cities.json');
 
+/**
+ * The promotion input: ONE committed file for every city (rows carry `city`).
+ * Edited by the operator in place — see tools/README.md §"Promoting
+ * user-contributed places". Empty `[]` = nothing pending.
+ */
+export const SIGNALS_FILE = join(TOOLS_DIR, 'place-signals.json');
+
 export function loadRegistry() {
   return JSON.parse(readFileSync(REGISTRY_FILE, 'utf8'));
+}
+
+/** Look up a registry row by slug or display name (case-insensitive). */
+export function findCity(nameOrSlug) {
+  const needle = String(nameOrSlug ?? '').trim().toLowerCase();
+  if (!needle) return null;
+  return loadRegistry().find((c) => c.slug === needle || c.city.toLowerCase() === needle) ?? null;
 }
 
 /** Resolve the city slug given on the CLI against tools/cities.json. */
@@ -46,8 +60,6 @@ export function cityPaths(city) {
     squares: join(INCOMING_DIR, `${city.slug}.squares.json`),
     report: join(INCOMING_DIR, `${city.slug}.report.json`),
     transformed: join(INCOMING_DIR, `${city.slug}.transformed.json`),
-    // Promotion input: the grouped `place_id IS NULL` aggregate exported from PROD.
-    signals: join(INCOMING_DIR, `${city.slug}.place-signals.json`),
     skeleton: join(ROOT, 'geo', 'countries', country),
     manifest: join(base, 'index.json'),
     // The one published file per city: the Places Dataset.

@@ -9,7 +9,7 @@ node tools/fetch-city.mjs pune            # Overpass -> _incoming/pune.areas.jso
 node tools/transform-city.mjs pune        # raw + overrides -> _incoming/pune.transformed.json  (REVIEW)
 node tools/inspect-city.mjs pune --list   # reviewer: counts, duplicate ids/names, missing points (--strict fails on any)
 node tools/promote-city.mjs pune          # write geo/countries/<CC>/cities/<slug>.places.json + manifest (--dry-run)
-node tools/promote-places.mjs pune --signals _incoming/pune.place-signals.json [--dry-run] [--osm]
+node tools/promote-places.mjs [--city pune] [--signals <file>] [--dry-run] [--osm]
 ```
 
 Flow: **fetch → transform → inspect → promote**. `_incoming/` is scratch
@@ -32,11 +32,12 @@ retired — nothing reads it.
 ```
 tools/
   cities.json           registry: one row per city (slug, state, country, bbox)
+  place-signals.json    ONE committed signals file for every city (rows carry `city`); empty `[]` when nothing is pending
   fetch-city.mjs        Overpass fetch (mirrors, --help for manual URLs, --reuse to skip network)
   transform-city.mjs    filter + fold + merge + squares + manual -> places (flat, no children)
   inspect-city.mjs      validate transformed output before promoting
   promote-city.mjs      copy to geo/countries/<CC>/cities/<slug>.places.json + manifest
-  promote-places.mjs    fold production listing signals into <slug>.places.json (gate D9, idempotent)
+  promote-places.mjs    route each signal row to its city and fold it into that city's places file (gate D9, idempotent)
   lib/
     city.mjs            registry lookup + every path (single source of truth)
     names.mjs           normKey (dup detection) / foldKey (merge) / titleCase / placeSlug (place id)
@@ -82,12 +83,15 @@ never renumbers a place. Nothing in `geo/` changes until you promote.
 
 Search is dataset-only, so a place a user typed that is not in the dataset
 (`listings.place_id IS NULL`) is a signal, not a failure. The loop is manual on
-purpose (D13):
+purpose (D13) and **city-agnostic**: there is one signals file for every city —
+`tools/place-signals.json` (committed, empty `[]` when nothing is pending) — and
+each row carries its `city`, so the script routes it to the right places file.
 
 1. Export the aggregate from **PROD** (read-only `SELECT`, Supabase SQL editor):
 
    ```sql
-   SELECT lower(btrim(place))          AS key,
+   SELECT min(city)                    AS city,
+          lower(btrim(place))          AS key,
           min(place)                   AS sample_place,
           round(avg(lat)::numeric, 6)  AS lat,
           round(avg(lon)::numeric, 6)  AS lon,
@@ -97,16 +101,26 @@ purpose (D13):
    WHERE place_id IS NULL
      AND status = 'active'
      AND expires_at > now()
-   GROUP BY 1
-   ORDER BY listings DESC;
+   GROUP BY lower(btrim(city)), lower(btrim(place))
+   ORDER BY city, listings DESC;
    ```
 
-2. Save the result as `_incoming/<slug>.place-signals.json` (scratch, gitignored).
-3. Dry run: `node tools/promote-places.mjs pune --signals _incoming/pune.place-signals.json --dry-run`
-4. Real run (drop `--dry-run`). Gate (D9): `users >= 2` OR the name is in
-   `overrides/<slug>.mjs` → `promote: [...]` OR `--osm` confirms an exact OSM
+2. In the result grid use **Copy → Copy as JSON**, and paste it over
+   `tools/place-signals.json` (replace the whole content), or just append rows
+   to it. Nothing else to save — no per-city files.
+3. Dry run: `node tools/promote-places.mjs --dry-run` (`--city pune` to limit to
+   one city, `--signals <file>` to read a different file).
+4. Real run (drop `--dry-run`). Per city, gate (D9): `users >= 2` OR the name is
+   in `overrides/<slug>.mjs` → `promote: [...]` OR `--osm` confirms an exact OSM
    name in the city bbox. Everything else is **held** (printed, not written).
+   A row whose `city` is not in `tools/cities.json` is reported, not guessed.
 5. Review the diff, commit `geo/`, push — the CDN is live in minutes.
 
-A place promoted this way is written with `source: "user"`; a later OSM re-run
-(`promote-city.mjs`) carries those entries over instead of dropping them.
+**Re-running is always safe.** A name or id already in the dataset is skipped, so
+the same file can be run again (or left in place while you append to it) and
+never adds a place twice. A promoted place is written with `source: "user"`; a
+later OSM re-run (`promote-city.mjs`) carries those entries over instead of
+dropping them.
+
+`tools/place-signals.json` is committed, so keep it to the aggregate above — no
+user ids, rents or descriptions.
