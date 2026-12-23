@@ -25,3 +25,18 @@ export function titleCase(s) {
     .map((w) => (w.length <= 3 && w === w.toLowerCase() ? w.toUpperCase() : w[0].toUpperCase() + w.slice(1)))
     .join(' ');
 }
+
+/**
+ * Places Dataset id slug: lowercase, every run of non-alphanumerics -> '-',
+ * leading/trailing '-' trimmed. "Hinjewadi Phase 1" -> "hinjewadi-phase-1".
+ * Diacritics are folded first so "Sātagar" and "Satagar" share one id.
+ * The id is the place's identity in listings.place_id — it must stay stable.
+ */
+export function placeSlug(s) {
+  return (s ?? '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, '-')
+    .replace(/^-+|-+$/g, '');
+}

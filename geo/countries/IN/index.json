@@ -1,63 +1,79 @@
 {
   "schema": 1,
   "country": "IN",
-  "updatedAt": "2026-12-20",
+  "updatedAt": "2026-12-23",
   "cities": [
     {
       "city": "Ahmedabad",
       "state": "Gujarat",
       "file": "cities/ahmedabad.json",
+      "placesFile": "cities/ahmedabad.places.json",
       "areaCount": 10,
-      "updatedAt": "2026-12-20"
+      "placeCount": 10,
+      "updatedAt": "2026-12-23"
     },
     {
       "city": "Bengaluru",
       "state": "Karnataka",
       "file": "cities/bengaluru.json",
+      "placesFile": "cities/bengaluru.places.json",
       "areaCount": 12,
-      "updatedAt": "2026-12-20"
+      "placeCount": 12,
+      "updatedAt": "2026-12-23"
     },
     {
       "city": "Chennai",
       "state": "Tamil Nadu",
       "file": "cities/chennai.json",
+      "placesFile": "cities/chennai.places.json",
       "areaCount": 10,
-      "updatedAt": "2026-12-20"
+      "placeCount": 10,
+      "updatedAt": "2026-12-23"
     },
     {
       "city": "Delhi",
       "state": "Delhi",
       "file": "cities/delhi.json",
+      "placesFile": "cities/delhi.places.json",
       "areaCount": 10,
-      "updatedAt": "2026-12-20"
+      "placeCount": 10,
+      "updatedAt": "2026-12-23"
     },
     {
       "city": "Hyderabad",
       "state": "Telangana",
       "file": "cities/hyderabad.json",
+      "placesFile": "cities/hyderabad.places.json",
       "areaCount": 10,
-      "updatedAt": "2026-12-20"
+      "placeCount": 10,
+      "updatedAt": "2026-12-23"
     },
     {
       "city": "Kolkata",
       "state": "West Bengal",
       "file": "cities/kolkata.json",
+      "placesFile": "cities/kolkata.places.json",
       "areaCount": 10,
-      "updatedAt": "2026-12-20"
+      "placeCount": 10,
+      "updatedAt": "2026-12-23"
     },
     {
       "city": "Mumbai",
       "state": "Maharashtra",
       "file": "cities/mumbai.json",
-      "areaCount": 611,
-      "updatedAt": "2026-12-20"
+      "placesFile": "cities/mumbai.places.json",
+      "areaCount": 614,
+      "placeCount": 614,
+      "updatedAt": "2026-12-23"
     },
     {
       "city": "Pune",
       "state": "Maharashtra",
       "file": "cities/pune.json",
-      "areaCount": 111,
-      "updatedAt": "2026-12-20"
+      "placesFile": "cities/pune.places.json",
+      "areaCount": 116,
+      "placeCount": 114,
+      "updatedAt": "2026-12-23"
     }
   ]
 }

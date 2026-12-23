@@ -6,9 +6,9 @@
   },
   "city": "Mumbai",
   "state": "Maharashtra",
-  "updatedAt": "2026-12-20",
-  "source": "OSM Overpass one-shot (bbox 18.89,72.77,19.31,73.01) + tools/overrides/mumbai.json.mjs",
-  "areaCount": 611,
+  "updatedAt": "2026-12-23",
+  "source": "OSM Overpass one-shot (bbox 18.89,72.77,19.31,73.01) + tools/overrides/mumbai.mjs",
+  "areaCount": 614,
   "areas": [
     {
       "name": "Aagri Pada",
@@ -119,6 +119,11 @@
       "name": "Andheri West",
       "lat": 19.11725,
       "lon": 72.833968
+    },
+    {
+      "name": "Andrew Square",
+      "lat": 19.046903,
+      "lon": 72.853734
     },
     {
       "name": "Anik Gaon",
@@ -654,6 +659,11 @@
       "name": "Dharkhadi",
       "lat": 19.252864,
       "lon": 72.874479
+    },
+    {
+      "name": "Dhirubhai Ambani Square",
+      "lat": 19.065465,
+      "lon": 72.867176
     },
     {
       "name": "Dhobi Ghat",
@@ -2029,6 +2039,11 @@
       "name": "Om Wadi",
       "lat": 19.216843,
       "lon": 72.782412
+    },
+    {
+      "name": "Open Air Plaza",
+      "lat": 18.925427,
+      "lon": 72.819623
     },
     {
       "name": "Orlem",

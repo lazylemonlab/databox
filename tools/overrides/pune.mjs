@@ -57,4 +57,7 @@ export default {
   // Manual entries with no OSM source (squares query failed) — flat areas like
   // any other. Area is the LAST level: no `nest`, no children, ever.
   manual: [{ name: 'Laxmi Chowk' }, { name: 'Shivaji Chowk' }],
+  // Promotion allowlist (tools/promote-places.mjs): user-contributed names that
+  // enter the Places Dataset even with users = 1. Matched by normalized name.
+  promote: [],
 };

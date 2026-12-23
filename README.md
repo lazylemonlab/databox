@@ -7,7 +7,7 @@ consumed via jsDelivr CDN (CORS-enabled, edge-cached). No app release needed for
 
 | Path | What |
 |---|---|
-| [`geo/`](geo/) | Location tree, sharded by level: skeleton `countries/IN.json` (~2.7 KB) + lazy `countries/IN/cities/*.json` per city |
+| [`geo/`](geo/) | Location tree, sharded by level: skeleton `countries/IN.json` (~2.7 KB) + lazy per-city Places Dataset `countries/IN/cities/*.places.json` (legacy `*.json` areas kept until clients migrate) |
 
 ## Consumption (all apps)
 

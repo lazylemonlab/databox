@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "country": {
+    "code": "IN",
+    "name": "India"
+  },
+  "city": "Hyderabad",
+  "state": "Telangana",
+  "updatedAt": "2026-12-23",
+  "placeCount": 10,
+  "places": [
+    {
+      "id": "ameerpet",
+      "name": "Ameerpet",
+      "lat": 17.436206,
+      "lon": 78.446181,
+      "source": "osm"
+    },
+    {
+      "id": "begumpet",
+      "name": "Begumpet",
+      "lat": 17.439306,
+      "lon": 78.458247,
+      "source": "osm"
+    },
+    {
+      "id": "dilsukhnagar",
+      "name": "Dilsukhnagar",
+      "lat": 17.368517,
+      "lon": 78.523735,
+      "source": "osm"
+    },
+    {
+      "id": "kondapur",
+      "name": "Kondapur",
+      "lat": 17.458791,
+      "lon": 78.373056,
+      "source": "osm"
+    },
+    {
+      "id": "kukatpally",
+      "name": "Kukatpally",
+      "lat": 17.48677,
+      "lon": 78.41034,
+      "source": "osm"
+    },
+    {
+      "id": "lb-nagar",
+      "name": "LB Nagar",
+      "lat": 17.348675,
+      "lon": 78.550281,
+      "source": "osm"
+    },
+    {
+      "id": "madhapur",
+      "name": "Madhapur",
+      "lat": 17.437041,
+      "lon": 78.398588,
+      "source": "osm"
+    },
+    {
+      "id": "miyapur",
+      "name": "Miyapur",
+      "lat": 17.496863,
+      "lon": 78.369773,
+      "source": "osm"
+    },
+    {
+      "id": "secunderabad",
+      "name": "Secunderabad",
+      "lat": 17.448641,
+      "lon": 78.503717,
+      "source": "osm"
+    },
+    {
+      "id": "uppal",
+      "name": "Uppal",
+      "lat": 17.414877,
+      "lon": 78.53485,
+      "source": "osm"
+    }
+  ]
+}

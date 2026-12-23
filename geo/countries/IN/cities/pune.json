@@ -6,9 +6,9 @@
   },
   "city": "Pune",
   "state": "Maharashtra",
-  "updatedAt": "2026-12-20",
-  "source": "OSM Overpass one-shot (bbox 18.25,73.65,18.75,74.10) + tools/overrides/pune.json.mjs",
-  "areaCount": 111,
+  "updatedAt": "2026-12-23",
+  "source": "OSM Overpass one-shot (bbox 18.25,73.65,18.75,74.10) + tools/overrides/pune.mjs",
+  "areaCount": 116,
   "areas": [
     {
       "name": "Ajmera",
@@ -136,6 +136,11 @@
       "lon": 73.900096
     },
     {
+      "name": "Ghotawade Phata",
+      "lat": 18.513032,
+      "lon": 73.678005
+    },
+    {
       "name": "Gopalpatti",
       "lat": 18.509726,
       "lon": 73.965089
@@ -189,6 +194,11 @@
       "name": "Kalewadi",
       "lat": 18.505664,
       "lon": 73.90249
+    },
+    {
+      "name": "Kalubai Chowk",
+      "lat": 18.506457,
+      "lon": 73.906975
     },
     {
       "name": "Kalyani Nagar",
@@ -286,6 +296,11 @@
       "lon": 73.977411
     },
     {
+      "name": "Maruti Mandir Chowk",
+      "lat": 18.719994,
+      "lon": 73.682867
+    },
+    {
       "name": "Marutrao Gaikwad Nagar",
       "lat": 18.556859,
       "lon": 73.809628
@@ -294,6 +309,11 @@
       "name": "Mavale Vasti",
       "lat": 18.490629,
       "lon": 73.816205
+    },
+    {
+      "name": "Mitramandal Chowk",
+      "lat": 18.497281,
+      "lon": 73.854137
     },
     {
       "name": "Mohan Nagar",
@@ -354,6 +374,11 @@
       "name": "Pashan",
       "lat": 18.53867,
       "lon": 73.795254
+    },
+    {
+      "name": "Pashan Circle",
+      "lat": 18.537784,
+      "lon": 73.796358
     },
     {
       "name": "Pawar Nagar",

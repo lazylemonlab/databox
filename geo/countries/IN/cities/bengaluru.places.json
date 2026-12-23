@@ -1,0 +1,97 @@
+{
+  "schema": 1,
+  "country": {
+    "code": "IN",
+    "name": "India"
+  },
+  "city": "Bengaluru",
+  "state": "Karnataka",
+  "updatedAt": "2026-12-23",
+  "placeCount": 12,
+  "places": [
+    {
+      "id": "btm-layout",
+      "name": "BTM Layout",
+      "lat": 12.916068,
+      "lon": 77.608556,
+      "source": "osm"
+    },
+    {
+      "id": "electronic-city",
+      "name": "Electronic City",
+      "lat": 12.849107,
+      "lon": 77.669007,
+      "source": "osm"
+    },
+    {
+      "id": "hebbal",
+      "name": "Hebbal",
+      "lat": 13.041198,
+      "lon": 77.590481,
+      "source": "osm"
+    },
+    {
+      "id": "hsr-layout",
+      "name": "HSR Layout",
+      "lat": 12.914702,
+      "lon": 77.640873,
+      "source": "osm"
+    },
+    {
+      "id": "indiranagar",
+      "name": "Indiranagar",
+      "lat": 12.98057,
+      "lon": 77.626311,
+      "source": "osm"
+    },
+    {
+      "id": "jayanagar",
+      "name": "Jayanagar",
+      "lat": 12.929475,
+      "lon": 77.580611,
+      "source": "osm"
+    },
+    {
+      "id": "jp-nagar",
+      "name": "JP Nagar",
+      "lat": 12.907907,
+      "lon": 77.582745,
+      "source": "osm"
+    },
+    {
+      "id": "koramangala",
+      "name": "Koramangala",
+      "lat": 12.939793,
+      "lon": 77.621525,
+      "source": "osm"
+    },
+    {
+      "id": "malleshwaram",
+      "name": "Malleshwaram",
+      "lat": 13.007623,
+      "lon": 77.563531,
+      "source": "osm"
+    },
+    {
+      "id": "marathahalli",
+      "name": "Marathahalli",
+      "lat": 12.955722,
+      "lon": 77.699912,
+      "source": "osm"
+    },
+    {
+      "id": "whitefield",
+      "name": "Whitefield",
+      "lat": 12.972881,
+      "lon": 77.75248,
+      "source": "osm"
+    },
+    {
+      "id": "yelahanka",
+      "name": "Yelahanka",
+      "lat": 13.09987,
+      "lon": 77.590628,
+      "source": "osm"
+    }
+  ]
+}

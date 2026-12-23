@@ -6,7 +6,9 @@
   },
   "city": "Bengaluru",
   "state": "Karnataka",
-  "updatedAt": "2026-12-20",
+  "updatedAt": "2026-12-23",
+  "source": "curated city file (no raw OSM pull)",
+  "areaCount": 12,
   "areas": [
     {
       "name": "Koramangala",

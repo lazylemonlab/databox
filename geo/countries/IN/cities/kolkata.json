@@ -6,7 +6,9 @@
   },
   "city": "Kolkata",
   "state": "West Bengal",
-  "updatedAt": "2026-12-20",
+  "updatedAt": "2026-12-23",
+  "source": "curated city file (no raw OSM pull)",
+  "areaCount": 10,
   "areas": [
     {
       "name": "Salt Lake",

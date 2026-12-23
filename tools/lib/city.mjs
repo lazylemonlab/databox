@@ -46,9 +46,12 @@ export function cityPaths(city) {
     squares: join(INCOMING_DIR, `${city.slug}.squares.json`),
     report: join(INCOMING_DIR, `${city.slug}.report.json`),
     transformed: join(INCOMING_DIR, `${city.slug}.transformed.json`),
+    // Promotion input: the grouped `place_id IS NULL` aggregate exported from PROD.
+    signals: join(INCOMING_DIR, `${city.slug}.place-signals.json`),
     skeleton: join(ROOT, 'geo', 'countries', country),
     manifest: join(base, 'index.json'),
     geoFile: join(base, 'cities', `${city.slug}.json`),
+    placesFile: join(base, 'cities', `${city.slug}.places.json`),
     rootIndex: join(ROOT, 'geo', 'index.json'),
   };
 }
@@ -59,9 +62,11 @@ export function cityPaths(city) {
  */
 export async function loadOverrides(slug) {
   const file = join(TOOLS_DIR, 'overrides', `${slug}.mjs`);
-  if (!existsSync(file)) return { canonical: {}, keepVillages: [], drop: [], manual: [] };
+  if (!existsSync(file)) {
+    return { canonical: {}, keepVillages: [], drop: [], manual: [], promote: [] };
+  }
   const mod = await import(new URL(`../overrides/${slug}.mjs`, import.meta.url).href);
-  return { canonical: {}, keepVillages: [], drop: [], manual: [], ...mod.default };
+  return { canonical: {}, keepVillages: [], drop: [], manual: [], promote: [], ...mod.default };
 }
 
 export const today = () => new Date().toISOString().slice(0, 10);
