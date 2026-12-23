@@ -1,7 +1,7 @@
 # geo — generic location tree (shared by all apps)
 
 One hierarchy, infinite depth, sharded so each UI step fetches only its level.
-`name` + optional `children`. No slugs, no `microOf`, no per-app copies.
+One published file per city — its **Places Dataset**.
 
 ```
 geo/
@@ -10,11 +10,9 @@ geo/
   countries/
     IN.json                # SKELETON: states -> city names only (~2.7 KB)
     IN/
-      index.json           # manifest: [{ city, state, file, placesFile, areaCount, placeCount, updatedAt }]
+      index.json           # manifest: [{ city, state, placesFile, placeCount, updatedAt }]
       cities/
-        pune.json          # legacy: areas only ({ name, lat, lon })
         pune.places.json   # Places Dataset: the searchable list (fetched lazily)
-        bengaluru.json
         bengaluru.places.json
 ```
 
@@ -29,30 +27,10 @@ geo/
 Roomingo posting session: ~100 B + 2.7 KB + one city file ≈ **5–25 KB** — not 100 KB.
 Cities with no places file have no search (empty state → create falls back to Photon).
 
-## Node shape (recursive, same at every level)
-
-```jsonc
-{ "name": "Hinjewadi", "lat": 18.5913, "lon": 73.7389, "children": [{ "name": "Hinjewadi Phase 1" }] }
-// leaf: { "name": "Baner", "lat": 18.559, "lon": 73.7773 }   — children omitted or []
-```
-
-- `lat` / `lon` are the mean of the OSM `center` of every element merged into
-  that area. They can be `null` for manual entries (no OSM source); consumers
-  treat missing coordinates as "no point" (e.g. skip it as a radius centre).
-
-- `IN.json`: `states[] -> cities[{ name }]`. State/city are just *levels* — a
-  state-first app reads level 1, Roomingo reads city then lazy-loads places.
-- `IN/cities/<city>.json`: `{ schema, country, city, state, updatedAt, areas[] }`
-  — same node shape, full subtree. Empty `areas` in skeleton = "fetch the file".
-- Display names only. Rename = fix `name` in place; git history is the audit
-  trail. Stored listing rows keep the plain string.
-- Additive only: add nodes/files, never restructure levels (would break pinned
-  CDN consumers). Depth unbounded — chowk under phase under area just nests.
-
 ## Places Dataset — `cities/<city>.places.json`
 
-The searchable list. One entry per place, built offline from OSM (plus promoted
-user signals) — apps search it locally, no geocoder at run time.
+The only file per city. One entry per place, built offline from OSM (plus
+promoted user signals) — apps search it locally, no geocoder at run time.
 
 ```jsonc
 {
@@ -76,12 +54,19 @@ user signals) — apps search it locally, no geocoder at run time.
   gets the next free suffix (`-2`, `-3`…), handed out in sorted `(name, lat,
   lon)` order. Existing ids stay put.
 - `lat` / `lon` are always numbers — a listing requires a point, so a place
-  without one is not in this file (it may still be in the legacy `areas` list).
+  without one cannot exist here (a `manual` override entry needs coordinates).
 - `name` = canonical display string (trimmed, not lowercased).
 - `source` = `osm` (pipeline) | `user` (promotion). Audit only.
 - One entry per place → search cannot return duplicates.
-- The legacy `cities/<city>.json` (`areas[]`) stays published until every
-  client reads `.places.json`; the manifest row carries both counts.
+- `IN.json`: `states[] -> cities[{ name }]`. State/city are just *levels* — a
+  state-first app reads level 1, Roomingo reads city then lazy-loads places.
+- Additive only: add entries/files, never restructure levels (would break pinned
+  CDN consumers). Display names only — rename = fix `name` in place; git history
+  is the audit trail. Stored listing rows keep the plain string.
+- The old flat `areas[]` file (`<city>.json`) is **retired**: no app or tool
+  reads it. Its content lives on as places (every entry had coordinates; the two
+  coordinate-less manual chowks were never usable and stay in
+  `tools/overrides/pune.mjs`).
 
 ## `schema` field (not a version folder)
 
@@ -91,9 +76,10 @@ and keep working.
 
 ## Editing (GitHub web UI, no app release)
 
-1. Area change: edit `IN/cities/<city>.json`, bump its `updatedAt` + the matching
-   manifest row (`areaCount` must equal `areas.length`).
-2. New city: add `{ "name" }` to `IN.json` skeleton (+ city file if areas known).
+1. Place change: edit `IN/cities/<city>.places.json`, bump its `updatedAt` + the
+   matching manifest row (`placeCount` must equal `places.length`). New entries
+   need an `id` (name slug) that is not already used in that city.
+2. New city: add `{ "name" }` to `IN.json` skeleton (+ its places file once known).
 3. Bump `IN.json` `updatedAt` + `index.json` row for the country.
 4. Live in minutes via `https://cdn.jsdelivr.net/gh/lazylemonlab/databox@main/geo/...`
 5. Apps bundle skeleton + top city files as fallback; fetch fail → bundled copy.
@@ -102,6 +88,7 @@ and keep working.
 ## Sources
 
 - Cities/states: `dr5hn/countries-states-cities-database` snapshot (roomingo-web
-  `scripts/sync-locations.mjs` regenerates the city list; areas preserved).
-- Areas/micro: curated seed (Pune/Hinjewadi deep sample) -> over time
-  `SELECT DISTINCT area` from own listings (self-improving data).
+  `scripts/sync-locations.mjs` regenerates the city list).
+- Places: OSM Overpass via `tools/fetch-city.mjs` + curated overrides, and over
+  time promoted user listings (`listings.place_id IS NULL` signals, see
+  `tools/README.md`).

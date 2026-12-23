@@ -1,6 +1,6 @@
 // GENERIC reviewer — inspect the TRANSFORMED output before promoting.
 //   node tools/inspect-city.mjs pune            summary + duplicate check
-//   node tools/inspect-city.mjs pune --list     also print every area name
+//   node tools/inspect-city.mjs pune --list     also print every place name
 //   node tools/inspect-city.mjs pune --grep hnj  filter names by regex
 import { readFileSync } from 'node:fs';
 import { cityPaths, resolveCity } from './lib/city.mjs';
@@ -8,36 +8,32 @@ import { cityPaths, resolveCity } from './lib/city.mjs';
 const city = resolveCity();
 const P = cityPaths(city);
 const t = JSON.parse(readFileSync(P.transformed, 'utf8'));
-const names = t.areas.map((a) => a.name);
 const places = t.places ?? [];
-const placeIds = places.map((p) => p.id);
+const names = places.map((p) => p.name);
+const ids = places.map((p) => p.id);
 
 const dups = names.filter((n, i) => names.indexOf(n) !== i);
-const caseDups = names.filter((n, i) => {
-  const lower = names.map((x) => x.toLowerCase());
-  return lower.indexOf(n.toLowerCase()) !== i;
-});
-const missingCoords = t.areas
-  .filter((a) => !Number.isFinite(a.lat) || !Number.isFinite(a.lon))
-  .map((a) => a.name);
-const dupIds = placeIds.filter((id, i) => placeIds.indexOf(id) !== i);
-const placesWithoutPoint = places
+const lower = names.map((n) => n.toLowerCase());
+const caseDups = names.filter((n, i) => lower.indexOf(n.toLowerCase()) !== i);
+const dupIds = ids.filter((id, i) => ids.indexOf(id) !== i);
+const missingPoints = places
   .filter((p) => !Number.isFinite(p.lat) || !Number.isFinite(p.lon))
+  .map((p) => p.name);
+const badIds = places.filter((p) => typeof p.id !== 'string' || !p.id).map((p) => p.name);
+const badSources = places
+  .filter((p) => p.source !== 'osm' && p.source !== 'user')
   .map((p) => p.name);
 
 console.log(`city      ${t.city}, ${t.state} (${t.country?.code})`);
-console.log(`areas     ${names.length}  (file areaCount ${t.areaCount})`);
 console.log(`places    ${places.length}  (file placeCount ${t.placeCount})`);
 console.log(`place ids ${dupIds.length ? JSON.stringify(dupIds) : 'unique'}`);
+console.log(`missing id ${badIds.length ? JSON.stringify(badIds) : 'none'}`);
 console.log(
-  `places w/o point ${placesWithoutPoint.length ? `${placesWithoutPoint.length} (${placesWithoutPoint.join(' | ')})` : 'none'}`,
+  `missing point ${missingPoints.length ? `${missingPoints.length} (${missingPoints.join(' | ')})` : 'none'}`,
 );
+console.log(`sources   ${badSources.length ? `unexpected on ${JSON.stringify(badSources)}` : 'osm | user only'}`);
 console.log(`duplicates ${dups.length ? JSON.stringify(dups) : 'none'}`);
 console.log(`case-dups  ${caseDups.length ? JSON.stringify(caseDups) : 'none'}`);
-console.log(
-  `missing coords ${missingCoords.length ? `${missingCoords.length} (${missingCoords.join(' | ')})` : 'none'}`,
-);
-console.log(`with children ${t.areas.some((a) => a.children) ? 'YES (unexpected)' : 'none (flat as intended)'}`);
 console.log(`updated   ${t.updatedAt}`);
 console.log(`source    ${t.source}`);
 
@@ -49,6 +45,8 @@ if (grepIdx > -1) {
 if (process.argv.includes('--list')) {
   console.log('\n' + names.join(' | '));
 }
-if (dups.length || caseDups.length || dupIds.length || (process.argv.includes('--strict') && (missingCoords.length || placesWithoutPoint.length))) {
+const strictFailure =
+  process.argv.includes('--strict') && (missingPoints.length || badIds.length || badSources.length);
+if (dups.length || caseDups.length || dupIds.length || strictFailure) {
   process.exitCode = 1;
 }

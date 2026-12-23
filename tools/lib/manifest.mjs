@@ -1,29 +1,32 @@
 // Manifest rows, shared by every promote script (city pipeline + promotion).
 // One row per city in geo/countries/<CC>/index.json, plus the country's
 // updatedAt in geo/index.json (that one stays minified, like the file).
+// A city publishes ONE file — its Places Dataset (`<slug>.places.json`) — so a
+// row carries `placesFile` + `placeCount` and nothing else.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 /**
  * Upsert this city's manifest row and bump the country row.
- * `patch` carries what the caller knows (areaCount / placeCount / updatedAt);
- * anything omitted keeps the value already in the manifest.
+ * `patch` carries what the caller knows (placeCount / updatedAt); anything
+ * omitted keeps the value already in the manifest.
  */
 export function bumpManifest(P, city, patch) {
   const manifest = existsSync(P.manifest)
     ? JSON.parse(readFileSync(P.manifest, 'utf8'))
     : { schema: 1, country: city.country, updatedAt: patch.updatedAt, cities: [] };
 
-  const relFile = `cities/${city.slug}.json`;
+  const relPlaces = `cities/${city.slug}.places.json`;
   manifest.cities = manifest.cities ?? [];
-  const idx = manifest.cities.findIndex((c) => c.file === relFile);
+  // Match on the places file; `file` is the retired legacy key, kept in the
+  // lookup only so an old manifest row is replaced instead of duplicated.
+  const idx = manifest.cities.findIndex(
+    (c) => c.placesFile === relPlaces || c.file === `cities/${city.slug}.json`,
+  );
   const row = {
     city: city.city,
     state: city.state,
-    file: relFile,
-    placesFile: `cities/${city.slug}.places.json`,
-    areaCount: 0,
-    placeCount: 0,
-    ...(idx >= 0 ? manifest.cities[idx] : {}),
+    placesFile: relPlaces,
+    placeCount: idx >= 0 ? (manifest.cities[idx].placeCount ?? 0) : 0,
     ...patch,
   };
   if (idx >= 0) manifest.cities[idx] = row;

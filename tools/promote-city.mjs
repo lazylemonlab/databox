@@ -3,9 +3,8 @@
 //   node tools/promote-city.mjs pune --dry-run  preview only
 //
 // Input : _incoming/<slug>.transformed.json (from transform-city.mjs)
-// Output: geo/countries/<CC>/cities/<slug>.json          (areas, legacy file)
-//         geo/countries/<CC>/cities/<slug>.places.json   (Places Dataset)
-//         manifest rows (areaCount + placeCount)
+// Output: geo/countries/<CC>/cities/<slug>.places.json  (the Places Dataset)
+//         manifest row (placesFile + placeCount)
 // Never fetches. Review with inspect-city.mjs first.
 //
 // Places promoted by promote-places.mjs (source: "user") are carried over —
@@ -24,19 +23,7 @@ if (!existsSync(P.transformed)) {
 }
 
 const transformed = JSON.parse(readFileSync(P.transformed, 'utf8'));
-
-// The areas file stays exactly what it was (schema 1); places live in their own
-// file from here on.
-const geo = {
-  schema: transformed.schema,
-  country: transformed.country,
-  city: transformed.city,
-  state: transformed.state,
-  updatedAt: transformed.updatedAt,
-  source: transformed.source,
-  areaCount: transformed.areas?.length ?? 0,
-  areas: transformed.areas ?? [],
-};
+const updatedAt = transformed.updatedAt;
 
 const existing = existsSync(P.placesFile)
   ? JSON.parse(readFileSync(P.placesFile, 'utf8'))
@@ -50,30 +37,23 @@ const places = [...pipelinePlaces, ...promoted]
   .sort((a, b) => a.name.localeCompare(b.name));
 
 if (dryRun) {
-  console.log(`\n[dry-run] would write ${P.geoFile}`);
-  console.log(`  city: ${geo.city}, areas: ${geo.areaCount}, updatedAt: ${geo.updatedAt}`);
-  console.log(`[dry-run] would write ${P.placesFile}`);
+  console.log(`\n[dry-run] would write ${P.placesFile}`);
   console.log(
-    `  places: ${places.length}` +
+    `  city: ${city.city}, places: ${places.length}, updatedAt: ${updatedAt}` +
       (promoted.length ? ` (${promoted.length} promoted kept)` : ''),
   );
   console.log(`  manifest: ${P.manifest}`);
   process.exit(0);
 }
 
-mkdirSync(P.geoFile.replace(/[\\/][^\\/]+$/, ''), { recursive: true });
-writeFileSync(P.geoFile, JSON.stringify(geo, null, 2));
-writeFileSync(P.placesFile, JSON.stringify(placesDoc(city, { updatedAt: geo.updatedAt, places }), null, 2));
-
-bumpManifest(P, city, {
-  areaCount: geo.areaCount,
-  placeCount: places.length,
-  updatedAt: geo.updatedAt,
-});
-
-console.log(`\nPromoted ${city.city}: ${geo.areaCount} areas -> ${P.geoFile}`);
-console.log(
-  `Places: ${places.length} -> ${P.placesFile}` +
-    (promoted.length ? ` (${promoted.length} promoted kept)` : ''),
+mkdirSync(P.placesFile.replace(/[\\/][^\\/]+$/, ''), { recursive: true });
+writeFileSync(
+  P.placesFile,
+  JSON.stringify(placesDoc(city, { updatedAt, places }), null, 2),
 );
+
+bumpManifest(P, city, { placeCount: places.length, updatedAt });
+
+console.log(`\nPromoted ${city.city}: ${places.length} places -> ${P.placesFile}`);
+if (promoted.length) console.log(`Kept ${promoted.length} promoted (source: "user") place(s).`);
 console.log(`Manifest updated: ${P.manifest}`);

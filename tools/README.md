@@ -1,36 +1,31 @@
 # tools — generic geo pipeline (one script per step, every city)
 
-Six commands. The city is always an **argument** (`tools/cities.json` is the
+Five commands. The city is always an **argument** (`tools/cities.json` is the
 registry); no city-specific script files exist. Only `overrides/<slug>.mjs` is
-per-city, and it is optional. `geocode-areas.mjs` fills coordinates for
-hand-curated city files that never went through Overpass.
+per-city, and it is optional.
 
 ```bash
 node tools/fetch-city.mjs pune            # Overpass -> _incoming/pune.areas.json (+ squares, with lat/lon)
 node tools/transform-city.mjs pune        # raw + overrides -> _incoming/pune.transformed.json  (REVIEW)
-node tools/transform-city.mjs pune --from-geo   # curated city (no raw pull): re-emit areas + derive places
-node tools/inspect-city.mjs pune --list   # reviewer: counts, duplicates, ids, flat check, missing coords (--strict fails on any)
-node tools/promote-city.mjs pune          # write geo/ (areas + places) + bump manifests   (--dry-run to preview)
-node tools/geocode-areas.mjs ahmedabad    # curated file only: Overpass name lookup + Nominatim fallback -> lat/lon
+node tools/inspect-city.mjs pune --list   # reviewer: counts, duplicate ids/names, missing points (--strict fails on any)
+node tools/promote-city.mjs pune          # write geo/countries/<CC>/cities/<slug>.places.json + manifest (--dry-run)
 node tools/promote-places.mjs pune --signals _incoming/pune.place-signals.json [--dry-run] [--osm]
 ```
 
 Flow: **fetch → transform → inspect → promote**. `_incoming/` is scratch
-(gitignored); `geo/` is written by `promote-city.mjs` (pipeline output),
-`promote-places.mjs` (user-contributed places) and `geocode-areas.mjs`
-(coordinates for hand-curated city files).
+(gitignored); `geo/` is written by `promote-city.mjs` (pipeline output) and
+`promote-places.mjs` (user-contributed places).
 
-## Two files per city
+## One file per city
 
-| File | What |
-| --- | --- |
-| `geo/countries/<CC>/cities/<slug>.json` | legacy flat `areas[]` (`{ name, lat, lon }`) — still published, read by the old clients |
-| `geo/countries/<CC>/cities/<slug>.places.json` | **Places Dataset** — `{ id, name, lat, lon, source }`, the searchable list |
+`geo/countries/<CC>/cities/<slug>.places.json` — the **Places Dataset**
+(`{ id, name, lat, lon, source }`) — is the only published file for a city, and
+the manifest row carries `placesFile` + `placeCount`.
 
-`transform` produces both (`areas` + `places`); `promote-city` writes both and
-puts `areaCount` + `placeCount` in the manifest. A place is an area **with a
-point** — a listing now requires `lat`/`lon`, so a coordinate-less manual entry
-stays in `areas` only.
+A place needs a **point** (a listing requires `lat`/`lon`), so an entry without
+coordinates cannot be a place: a `manual` override entry must carry `lat`/`lon`
+or it is skipped and reported. The old flat `areas[]` file (`<slug>.json`) is
+retired — nothing reads it.
 
 ## Layout
 
@@ -38,16 +33,15 @@ stays in `areas` only.
 tools/
   cities.json           registry: one row per city (slug, state, country, bbox)
   fetch-city.mjs        Overpass fetch (mirrors, --help for manual URLs, --reuse to skip network)
-  transform-city.mjs    filter + fold + merge + squares + manual -> flat areas + places (no children)
+  transform-city.mjs    filter + fold + merge + squares + manual -> places (flat, no children)
   inspect-city.mjs      validate transformed output before promoting
-  promote-city.mjs      copy to geo/countries/<CC>/cities/<slug>.json + <slug>.places.json + manifests
+  promote-city.mjs      copy to geo/countries/<CC>/cities/<slug>.places.json + manifest
   promote-places.mjs    fold production listing signals into <slug>.places.json (gate D9, idempotent)
-  geocode-areas.mjs     fill lat/lon on a hand-curated city file (Overpass, Nominatim fallback)
   lib/
     city.mjs            registry lookup + every path (single source of truth)
     names.mjs           normKey (dup detection) / foldKey (merge) / titleCase / placeSlug (place id)
     places.mjs          stable place ids (never renumber) + the published places document
-    manifest.mjs        manifest row upsert (areaCount / placeCount / updatedAt)
+    manifest.mjs        manifest row upsert (placeCount / updatedAt)
     geo-rules.mjs       shared defaults: keepKinds, dropPatterns, foldRules, FETCH_RULES
   overrides/<slug>.mjs  city-specific exceptions only (canonical / keepVillages / drop / manual / promote)
 ```
@@ -59,9 +53,9 @@ tools/
 3. If names look wrong, add `tools/overrides/<slug>.mjs` (copy `pune.mjs`) — decisions
    there survive every future re-run. Then `inspect` → `promote`.
 
-A city whose published file is a hand-curated seed (no raw OSM pull in `_incoming/`)
-skips fetch and runs `transform-city.mjs <slug> --from-geo`: the published areas
-are re-emitted untouched and `places` is derived from them.
+A city with no OSM pull yet can still be seeded by hand: add its places straight
+into `geo/countries/<CC>/cities/<slug>.places.json` (ids = name slugs, see
+`geo/README.md`) and bump the manifest row. A later OSM run keeps the ids.
 
 ## Override contract (per city, all keys optional)
 
@@ -69,8 +63,8 @@ are re-emitted untouched and `places` is derived from them.
 | -------------- | -------------------------------------------------------------------------- |
 | `canonical`    | `{ foldedKey: "Display Name" }` — forces the spelling you want             |
 | `keepVillages` | names to keep instead of dropping (absorbed fringe); matched by folded key |
-| `drop`         | names that are not standalone areas (e.g. a township inside a bigger area) |
-| `manual`       | `[{ name, lat?, lon? }]` — areas with no OSM source (chowks etc.), appended flat |
+| `drop`         | names that are not standalone places (e.g. a township inside a bigger area) |
+| `manual`       | `[{ name, lat, lon }]` — places with no OSM source (chowks etc.), appended flat. Needs both coordinates. |
 | `promote`      | names allowlisted for the promotion gate (users = 1 still promotes), matched by normalized name |
 
 **Area is the last level.** Output is always flat `{ name, lat, lon }` — no `children`,

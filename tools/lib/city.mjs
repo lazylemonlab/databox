@@ -50,7 +50,7 @@ export function cityPaths(city) {
     signals: join(INCOMING_DIR, `${city.slug}.place-signals.json`),
     skeleton: join(ROOT, 'geo', 'countries', country),
     manifest: join(base, 'index.json'),
-    geoFile: join(base, 'cities', `${city.slug}.json`),
+    // The one published file per city: the Places Dataset.
     placesFile: join(base, 'cities', `${city.slug}.places.json`),
     rootIndex: join(ROOT, 'geo', 'index.json'),
   };

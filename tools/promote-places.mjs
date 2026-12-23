@@ -38,8 +38,8 @@ if (!signalsFile || !existsSync(signalsFile)) {
 if (!existsSync(P.placesFile)) {
   fail(
     `Missing ${P.placesFile}\n` +
-      ` Build the dataset first: node tools/transform-city.mjs ${city.slug} --from-geo` +
-      ` && node tools/promote-city.mjs ${city.slug}`,
+      ` Build the dataset first: node tools/fetch-city.mjs ${city.slug}` +
+      ` && node tools/transform-city.mjs ${city.slug} && node tools/promote-city.mjs ${city.slug}`,
   );
 }
 
