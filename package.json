@@ -1,0 +1,26 @@
+{
+  "name": "@lazylemonlab/databox",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Offline all-India OpenStreetMap locality dataset pipeline: build gzipped shards, validate them, publish to Cloudflare R2.",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "bin": {
+    "databox": "pipeline/index.js"
+  },
+  "scripts": {
+    "doctor": "node pipeline/index.js doctor",
+    "doctor:r2": "node pipeline/index.js doctor --r2",
+    "build": "node pipeline/index.js build",
+    "build:pune": "node pipeline/index.js build --pbf data/india-latest.osm.pbf --city pune",
+    "validate": "node pipeline/index.js validate",
+    "inspect": "node pipeline/index.js inspect",
+    "decode": "node pipeline/index.js decode",
+    "upload": "node pipeline/index.js upload",
+    "upload:dry": "node pipeline/index.js upload --dry-run",
+    "test": "node --test pipeline/test/"
+  }
+}
