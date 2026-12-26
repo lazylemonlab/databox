@@ -10,7 +10,8 @@
 import { GridIndex, haversineM, round5 } from './geo.js';
 import { canonicalName, collapseSpace, dedupeKey, makeAliasContext } from './normalize.js';
 
-export const DEDUPE_RADIUS_M = 150;
+export const DEDUPE_RADIUS_M = 300;
+export const CROSS_TYPE_DEDUPE_RADIUS_M = 1000;
 export const PARENT_RADIUS_M = 5000;
 
 /**
@@ -34,6 +35,7 @@ function newStats() {
     droppedNoName: 0,
     dedupedAreas: 0,
     dedupedPlaces: 0,
+    parentFromManual: 0,
     parentFromTag: 0,
     parentFromNearest5k: 0,
     parentFromNearestCity: 0,
@@ -41,6 +43,8 @@ function newStats() {
     areasKept: 0,
     areasSynthesized: 0,
     placesKept: 0,
+    manualAreas: 0,
+    manualPlaces: 0,
   };
 }
 
@@ -54,8 +58,11 @@ function sortForDedupe(a, b) {
 }
 
 /**
- * Same normalised name + same kind within 150 m collapses to one record,
- * keeping the one with the richer tags (polygon centroids get a bonus).
+ * Same normalised name + same kind collapses to one record, keeping the one
+ * with the richer tags (manual overrides and polygon centroids get a bonus).
+ * Two records with the same name but different source types (e.g. a society
+ * mapped both as landuse=residential and as building=apartments) are merged
+ * over a wider radius, because they are almost always the same place.
  */
 function dedupe(records) {
   records.sort(sortForDedupe);
@@ -70,7 +77,9 @@ function dedupe(records) {
     }
     let dup = false;
     for (let i = 0; i < list.length; i += 1) {
-      if (haversineM(rec.lat, rec.lon, list[i].lat, list[i].lon) <= DEDUPE_RADIUS_M) {
+      const other = list[i];
+      const radius = rec.type === other.type ? DEDUPE_RADIUS_M : CROSS_TYPE_DEDUPE_RADIUS_M;
+      if (haversineM(rec.lat, rec.lon, other.lat, other.lon) <= radius) {
         dup = true;
         break;
       }
@@ -83,6 +92,20 @@ function dedupe(records) {
     kept.push(rec);
   }
   return { kept, dropped };
+}
+
+/** The candidate closest to `p` (used when several areas share a name). */
+function nearestRecord(matches, p) {
+  let best = matches[0];
+  let bestD = haversineM(p.lat, p.lon, best.lat, best.lon);
+  for (let i = 1; i < matches.length; i += 1) {
+    const d = haversineM(p.lat, p.lon, matches[i].lat, matches[i].lon);
+    if (d < bestD) {
+      bestD = d;
+      best = matches[i];
+    }
+  }
+  return best;
 }
 
 /**
@@ -105,18 +128,7 @@ export function assemble({ features, config, cityFilter = null, log = null }) {
 
   /** @type {Map<string, {bucket:object, ctx:object, areas:Array, places:Array}>} */
   const cities = new Map();
-
-  // ---- Phase 1: bucket assignment + canonical naming -----------------------
-  for (const f of features) {
-    const bucket = config.findBucket(f.lat, f.lon);
-    if (!bucket) {
-      stats.droppedOutsideBucket += 1;
-      continue;
-    }
-    if (cityFilter && bucket.id !== cityFilter) {
-      stats.droppedOtherCity += 1;
-      continue;
-    }
+  const getCity = (bucket) => {
     let city = cities.get(bucket.id);
     if (!city) {
       city = {
@@ -129,6 +141,21 @@ export function assemble({ features, config, cityFilter = null, log = null }) {
       };
       cities.set(bucket.id, city);
     }
+    return city;
+  };
+
+  // ---- Phase 1: bucket assignment + canonical naming -----------------------
+  for (const f of features) {
+    const bucket = config.findBucket(f.lat, f.lon);
+    if (!bucket) {
+      stats.droppedOutsideBucket += 1;
+      continue;
+    }
+    if (cityFilter && bucket.id !== cityFilter) {
+      stats.droppedOtherCity += 1;
+      continue;
+    }
+    const city = getCity(bucket);
     const name = canonicalName(f.name, city.ctx);
     if (!name) {
       stats.droppedNoName += 1;
@@ -148,6 +175,48 @@ export function assemble({ features, config, cityFilter = null, log = null }) {
     };
     if (f.k === 'a') city.areas.push(rec);
     else city.places.push(rec);
+  }
+
+  // ---- Phase 1b: manual records from config/cities/<id>.json ----------------
+  for (const bucket of config.buckets) {
+    const ov = config.cityOverrides?.get(bucket.id);
+    if (!ov) continue;
+    const addAreas = ov.addAreas ?? [];
+    const addPlaces = ov.addPlaces ?? [];
+    if (addAreas.length === 0 && addPlaces.length === 0) continue;
+    if (cityFilter && bucket.id !== cityFilter) continue;
+    const city = getCity(bucket);
+    for (const a of addAreas) {
+      const name = canonicalName(a.n, city.ctx);
+      city.areas.push({
+        k: 'a',
+        n: name,
+        key: dedupeKey(name, city.ctx),
+        type: a.t ?? 'manual',
+        rich: 1000,
+        polygon: 1,
+        lat: round5(a.lat),
+        lon: round5(a.lon),
+      });
+      stats.manualAreas += 1;
+    }
+    for (const p of addPlaces) {
+      const name = canonicalName(p.n, city.ctx);
+      city.places.push({
+        k: 'p',
+        n: name,
+        key: dedupeKey(name, city.ctx),
+        type: p.t ?? 'manual',
+        rich: 1000,
+        polygon: 1,
+        lat: round5(p.lat),
+        lon: round5(p.lon),
+        addrSuburb: null,
+        addrNeigh: null,
+        manualParent: p.a ? canonicalName(p.a, city.ctx) : null,
+      });
+      stats.manualPlaces += 1;
+    }
   }
 
   // ---- Phase 2: dedupe inside every bucket ---------------------------------
@@ -190,22 +259,31 @@ export function assemble({ features, config, cityFilter = null, log = null }) {
       let parent = null;
       let via = null;
 
+      // 0) explicit parent from config/cities/<id>.json addPlaces
+      if (p.manualParent) {
+        const key = dedupeKey(p.manualParent, city.ctx);
+        const matches = city.areaByKey.get(key);
+        if (matches && matches.length > 0) {
+          parent = nearestRecord(matches, p).n;
+        } else if (p.manualParent === city.bucket.displayName) {
+          parent = city.bucket.displayName;
+        } else {
+          throw new Error(
+            `config/cities/${cityId}.json: place "${p.n}" names parent area "${p.manualParent}", ` +
+              `which is not an area in bucket "${cityId}" ` +
+              `(add it under addAreas, or use the bucket display name "${city.bucket.displayName}")`,
+          );
+        }
+        via = 'manual';
+      }
+
       // 1) explicit addr:suburb / addr:neighbourhood tag
       const tagName = cleanAreaName(p.addrSuburb) ?? cleanAreaName(p.addrNeigh);
-      if (tagName) {
+      if (!parent && tagName) {
         const key = dedupeKey(tagName, city.ctx);
         const matches = city.areaByKey.get(key);
         if (matches && matches.length > 0) {
-          let best = matches[0];
-          let bestD = haversineM(p.lat, p.lon, best.lat, best.lon);
-          for (let i = 1; i < matches.length; i += 1) {
-            const d = haversineM(p.lat, p.lon, matches[i].lat, matches[i].lon);
-            if (d < bestD) {
-              bestD = d;
-              best = matches[i];
-            }
-          }
-          parent = best.n;
+          parent = nearestRecord(matches, p).n;
         } else {
           // The tag names a real locality that simply is not mapped as a
           // place=* feature. Keep the name and synthesize the area record
@@ -254,11 +332,12 @@ export function assemble({ features, config, cityFilter = null, log = null }) {
       // 4) bucket has no areas at all: use the bucket display name so the
       //    "every place carries a parent area" invariant always holds.
       if (!parent) {
-        parent = city.bucket.n;
+        parent = city.bucket.displayName ?? city.bucket.n;
         via = 'cityFallback';
       }
 
-      if (via === 'tag') stats.parentFromTag += 1;
+      if (via === 'manual') stats.parentFromManual += 1;
+      else if (via === 'tag') stats.parentFromTag += 1;
       else if (via === 'nearest5k') stats.parentFromNearest5k += 1;
       else if (via === 'nearestCity') stats.parentFromNearestCity += 1;
       else stats.parentFromCityFallback += 1;
@@ -285,7 +364,8 @@ export function assemble({ features, config, cityFilter = null, log = null }) {
 
   log?.info(
     `assembled ${stats.areasKept} areas + ${stats.placesKept} places in ${cities.size} buckets ` +
-      `(deduped ${stats.dedupedAreas} areas, ${stats.dedupedPlaces} places)`,
+      `(deduped ${stats.dedupedAreas} areas, ${stats.dedupedPlaces} places; ` +
+      `manual ${stats.manualAreas} areas + ${stats.manualPlaces} places)`,
   );
 
   return { records: out, stats, cityIds: [...cities.keys()].sort() };

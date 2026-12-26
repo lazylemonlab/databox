@@ -24,7 +24,7 @@ Expected:
 
 ```text
 PASS  node - v24.x.x
-PASS  config - 115 buckets (80 metro, 35 state), 1 alias city block(s)
+PASS  config - 115 buckets (80 metro, 35 state), 8 extract rule(s), 3 city override(s)
 WARN  source pbf - no .osm.pbf in ./data
 WARN  dist - no manifest.json yet
 WARN  r2 credentials - missing R2_ACCOUNT_ID, ...
@@ -39,7 +39,7 @@ Run the test suite once:
 npm test
 ```
 
-Expected: `pass 33`, `fail 0`. If this fails, stop and fix it before building.
+Expected: `pass 40`, `fail 0`. If this fails, stop and fix it before building.
 
 ---
 
@@ -80,13 +80,14 @@ node pipeline/index.js build --pbf data\NewDelhi.osm.pbf --city delhi --version 
 Expected (numbers from a real run):
 
 ```text
-pass A (relations): scanned 6772, candidates 941, kept 5002
-relation members needed: 2809 ways, 321 nodes
-pass B (ways): scanned 695073, candidates 3290, member-only ways 2750
-pass C (nodes): scanned 3466532, coords kept 52168, node features 1217
-extracted 5,448 candidate features
-assembled 1,208 areas + 4,096 places in 1 buckets (deduped 15 areas, 150 places)
-done: 5,304 records (1,208 areas, 4,096 places) in 510 objects, 167.4 KB gzipped
+extract rules: 8 active, keeping tag keys: name, name:en, type, addr:street, addr:suburb, addr:neighbourhood, place, junction, highway, amenity, landuse, building
+pass A (relations): scanned 6772, candidates 950, kept 5003
+relation members needed: 2852 ways, 321 nodes
+pass B (ways): scanned 695073, candidates 3663, member-only ways 2792
+pass C (nodes): scanned 3466532, coords kept 56012, node features 1449
+extracted 6,062 candidate features
+assembled 1,439 areas + 4,257 places in 1 buckets (deduped 203 areas, 185 places; manual 0 areas + 0 places)
+done: 5,696 records (1,439 areas, 4,257 places) in 522 objects, 182.4 KB gzipped
 manifest: ...\dist\manifest.json
 ```
 
@@ -113,8 +114,8 @@ Things to know:
 - `--out <dir>` writes somewhere other than `./dist`.
 - Ctrl+C mid-build is safe (`LOCAL`): nothing is published, a re-run starts over.
 
-All-India for reference (1.7 GB extract): **82 s**, 112,047 records
-(32,145 areas, 79,902 places) in 13,257 objects, 3.8 MB gzipped.
+All-India for reference (1.7 GB extract): **95 s**, 404,929 records
+(316,245 areas, 88,684 places) in 17,683 objects, 8.4 MB gzipped.
 
 ---
 
@@ -125,7 +126,7 @@ node pipeline/index.js validate
 echo $LASTEXITCODE
 ```
 
-Expected: `PASS - 68,073 checks passed` (Delhi) and exit code `0`.
+Expected: `PASS - 72,678 checks passed` (Delhi) and exit code `0`.
 
 If it prints `FAIL`, re-run with `--verbose` to see exactly which check failed,
 then look it up in [05-troubleshooting.md](05-troubleshooting.md).
@@ -174,10 +175,12 @@ writes elsewhere, `--verbose` lists every file of a directory walk.
 | 3 | proof the shards are self-consistent |
 | 4 | a feel for the data quality |
 
-Step 4 is also where you decide whether the **bucket names and aliases** are
-what you want. Everything is still local at this point, so a config change
-costs one rebuild (90 s) and nothing else. The decision table is in
-[00-runbook.md](00-runbook.md) -> "Step 3".
+Step 4 is also where you decide whether the **extraction rules, bucket names,
+spellings and per-city overrides** are what you want. Everything is still local
+at this point, so a config change costs one rebuild (95 s) and nothing else.
+The decision table is in [00-runbook.md](00-runbook.md) -> "Step 3"; the config
+reference is in [06-extraction-rules.md](06-extraction-rules.md) and
+[07-city-overrides.md](07-city-overrides.md).
 
 Next: [02-r2-setup.md](02-r2-setup.md) to make the bucket readable by the app,
 then [03-publish.md](03-publish.md) to publish.

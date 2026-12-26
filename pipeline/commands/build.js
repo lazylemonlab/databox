@@ -47,6 +47,7 @@ export async function runBuild(flags) {
   const { features, stats: extractStats } = extractFeatures({
     pbfPath,
     indiaBbox: config.indiaBbox,
+    rules: config.extract.rules,
     log,
   });
   log.step(`extracted ${formatInt(features.length)} candidate features`);

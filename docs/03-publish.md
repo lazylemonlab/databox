@@ -149,9 +149,10 @@ Copy-Item dist dist-backup-v2026-12 -Recurse
 node pipeline/index.js upload --dist dist-backup-v2026-12
 ```
 
-**Re-publish the same version** after changing `config/aliases.json`: rebuild
-(same `--version`), `validate`, then `upload` - only the shards whose `sha256`
-changed are sent.
+**Re-publish the same version** after changing any config file
+(`config/cities.json`, `config/extract.json`, `config/overrides.json` or
+`config/cities/<id>.json`): rebuild (same `--version`), `validate`, then
+`upload` - only the shards whose `sha256` changed are sent.
 
 **A new version:**
 

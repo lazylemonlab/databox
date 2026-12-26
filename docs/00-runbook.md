@@ -53,7 +53,7 @@ node pipeline/index.js build --pbf data\india-latest.osm.pbf
   Other version folders are left alone.
 - Ctrl+C mid-build is safe: nothing is published, a re-run starts over.
 
-**Check:** the last lines say `done: 112,047 records ...` and `manifest: ...`.
+**Check:** the last lines say `done: 404,929 records ...` and `manifest: ...`.
 
 ---
 
@@ -64,7 +64,7 @@ node pipeline/index.js validate
 echo $LASTEXITCODE
 ```
 
-Expect `PASS - 1,459,751 checks passed` and exit code `0`.
+Expect `PASS - 4,738,921 checks passed` and exit code `0`.
 Anything else: stop here, see [05-troubleshooting.md](05-troubleshooting.md).
 
 ---
@@ -83,7 +83,7 @@ node pipeline/index.js inspect --city kl-rest --limit 10
 
 Worth checking, in this order:
 
-1. **Totals** - 112,047 records (32,145 areas + 79,902 places) across 115 buckets.
+1. **Totals** - 404,929 records (316,245 areas + 88,684 places) across 115 buckets.
 2. **Counts per bucket** - the `inspect` table. Small buckets are normal
    (`moradabad` has 1 record); empty buckets are not listed at all.
 3. **Sample names** in 2-3 buckets you know well (Pune, Mumbai, Delhi). Do they
@@ -96,7 +96,9 @@ Worth checking, in this order:
 |----------|-------|--------------------|-------------------|
 | bucket ids (`mh-rest` vs `maharashtra-rest`) | `config/cities.json` | edit + rebuild (90 s) | app migration, old shards stay on R2 |
 | bucket bboxes, adding/removing a city | `config/cities.json` | edit + rebuild | new shards, app must re-download |
-| alias spellings and merges | `config/aliases.json` | edit + rebuild | record names change |
+| which OSM tags become records | `config/extract.json` | edit + rebuild | record counts change |
+| common spellings and merges | `config/overrides.json` | edit + rebuild | record names change |
+| city display name, city spellings, manual areas/places | `config/cities/<id>.json` | edit + rebuild | names / records change |
 | version name | `--version` | pick any name | n/a |
 
 Changing config = re-run step 1 and step 2. Nothing is published yet, so the

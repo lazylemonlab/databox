@@ -15,7 +15,7 @@ import {
   shardKey,
 } from '../lib/normalize.js';
 import { haversineM, insideBbox, round5 } from '../lib/geo.js';
-import { DEDUPE_RADIUS_M } from '../lib/assemble.js';
+import { CROSS_TYPE_DEDUPE_RADIUS_M, DEDUPE_RADIUS_M } from '../lib/assemble.js';
 import { createLogger, formatInt } from '../lib/log.js';
 import { boolFlag, strFlag } from '../lib/cli.js';
 
@@ -190,7 +190,8 @@ export async function runValidate(flags) {
     const bucket = config.byId.get(city.id);
     c.ok(!!bucket, 'id exists in config/cities.json', city.id);
     if (bucket) {
-      c.ok(bucket.n === city.n, 'display name matches config', `${city.n} vs ${bucket.n}`);
+      const expectedName = bucket.displayName ?? bucket.n;
+      c.ok(expectedName === city.n, 'display name matches config', `${city.n} vs ${expectedName}`);
       c.ok(
         Array.isArray(city.bbox) && JSON.stringify(city.bbox) === JSON.stringify(bucket.bbox),
         'bbox matches config',
@@ -326,7 +327,7 @@ export async function runValidate(flags) {
             list = [];
             byKeyKind.set(dk, list);
           }
-          list.push({ n: rec.n, lat: g[0], lon: g[1] });
+          list.push({ n: rec.n, lat: g[0], lon: g[1], t: rec.t });
         }
       }
     };
@@ -340,25 +341,27 @@ export async function runValidate(flags) {
     // the 5 km parent rule is global: a place in one bucket may legitimately
     // inherit an area that lives in a neighbouring bucket).
 
-    // ---- dedupe invariant: same kind + same normalised name > 150 m apart
+    // ---- dedupe invariant: same kind + same normalised name must stay apart
+    // (same source type: DEDUPE_RADIUS_M, different source type: wider radius)
     let dupPairs = 0;
     for (const list of byKeyKind.values()) {
       if (list.length < 2) continue;
       for (let i = 0; i < list.length; i += 1) {
         for (let j = i + 1; j < list.length; j += 1) {
           const d = haversineM(list[i].lat, list[i].lon, list[j].lat, list[j].lon);
-          if (d <= DEDUPE_RADIUS_M) {
+          const radius = list[i].t === list[j].t ? DEDUPE_RADIUS_M : CROSS_TYPE_DEDUPE_RADIUS_M;
+          if (d <= radius) {
             dupPairs += 1;
             c.ok(
               false,
-              'no same-name duplicates within 150 m',
+              'no same-name duplicates inside the dedupe radius',
               `${city.id}: ${list[i].n} / ${list[j].n} @ ${d.toFixed(0)} m`,
             );
           }
         }
       }
     }
-    if (dupPairs === 0) c.ok(true, 'no same-name duplicates within 150 m', city.id);
+    if (dupPairs === 0) c.ok(true, 'no same-name duplicates inside the dedupe radius', city.id);
 
     // ---- per-city counts
     const manifestCity = manifest.per_city?.[city.id];

@@ -97,8 +97,8 @@ When you want a real publish, run it again with `dry_run = false` and
 | `push` to `develop` | `config/**`, `pipeline/**`, `package.json` or the workflow changed | only when `PUBLISH_ENABLED == 'true'`, else dry run |
 | manual `workflow_dispatch` | always available | only when you set `dry_run = false` |
 
-Editing `config/cities.json` or `config/aliases.json` is therefore enough to
-kick off a rebuild.
+Editing anything under `config/` (`cities.json`, `extract.json`,
+`overrides.json`, `cities/<id>.json`) is therefore enough to kick off a rebuild.
 
 ---
 

@@ -29,15 +29,19 @@ test('normalizeName folds case, punctuation and diacritics', () => {
   assert.equal(normalizeName('Résidence'), 'residence');
 });
 
-test('pune aliases canonicalise Hinjewadi -> Hinjawadi', () => {
-  assert.equal(canonicalName('Hinjewadi', puneCtx), 'Hinjawadi');
-  assert.equal(canonicalName('hinjewadi phase 2', puneCtx), 'Hinjawadi Phase 2');
+test('pune aliases canonicalise Hinjawadi -> Hinjewadi', () => {
+  assert.equal(canonicalName('Hinjewadi', puneCtx), 'Hinjewadi');
+  assert.equal(canonicalName('Hinjawadi', puneCtx), 'Hinjewadi');
+  assert.equal(canonicalName('hinjewadi phase 2', puneCtx), 'Hinjewadi Phase 2');
+  assert.equal(canonicalName('Hinjawadi Hills', puneCtx), 'Hinjewadi Hills');
+  assert.equal(canonicalName('Aspiria Society, Hinjawadi, Pune', puneCtx), 'Aspiria Society, Hinjewadi, Pune');
   assert.equal(canonicalName('Pimpri Chinchwad', puneCtx), 'Pimpri-Chinchwad');
   assert.equal(canonicalName('Baner', puneCtx), 'Baner');
 });
 
 test('aliases are scoped to their city', () => {
   assert.equal(canonicalName('Hinjewadi', globalCtx), 'Hinjewadi');
+  assert.equal(canonicalName('Hinjawadi', globalCtx), 'Hinjawadi');
 });
 
 test('dedupeKey collapses society prefixes and legal noise', () => {
@@ -63,6 +67,13 @@ test('cities.json includes pune covering Pimpri-Chinchwad', () => {
   assert.equal(pune.kind, 'metro');
   assert.match(pune.n, /Pimpri/);
   assert.ok(config.byId.has('mh-rest'), 'mh-rest fallback exists');
+});
+
+test('per-city displayName overrides the default name', () => {
+  assert.equal(config.byId.get('pune').displayName, 'Pune');
+  assert.equal(config.byId.get('mumbai').displayName, 'Mumbai');
+  // A bucket without an override keeps its default name.
+  assert.equal(config.byId.get('delhi').displayName, config.byId.get('delhi').n);
 });
 
 test('metro buckets win over state fallbacks, smallest bbox wins', () => {

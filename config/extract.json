@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "notes": [
+    "THE single place that decides which OSM features become records, and what type they carry.",
+    "Add, edit or disable a rule here and rebuild; nothing in pipeline/lib/extract.js hardcodes a tag.",
+    "Rule fields:",
+    "  id          label shown in reports; must be unique",
+    "  k           \"a\" = area / locality, \"p\" = place (society, apartment, college, ...)",
+    "  when        { \"<osm key>\": [\"<value>\", ...] } - the feature must carry one of these values",
+    "  require     optional list of OSM keys; at least one must be present (AND with `when`)",
+    "  nameMatches optional regex (case-insensitive); the feature name must match it",
+    "  t           optional value stored in the record's \"t\"; default is \"<key>=<actual value>\"",
+    "  enabled     optional boolean; set to false to switch a rule off without deleting it",
+    "Rules are tried top to bottom; the first match wins. A feature needs a name or name:en to qualify."
+  ],
+  "rules": [
+    {
+      "id": "place",
+      "k": "a",
+      "when": {
+        "place": ["city", "town", "suburb", "quarter", "neighbourhood", "locality", "village", "hamlet"]
+      }
+    },
+    {
+      "id": "junction",
+      "k": "a",
+      "when": {
+        "junction": ["yes", "roundabout", "mini_roundabout"]
+      }
+    },
+    {
+      "id": "highway-junction",
+      "k": "a",
+      "when": {
+        "highway": ["traffic_signals", "motorway_junction", "mini_roundabout"]
+      }
+    },
+    {
+      "id": "amenity-college",
+      "k": "p",
+      "when": {
+        "amenity": ["college", "university"]
+      }
+    },
+    {
+      "id": "landuse-residential",
+      "k": "p",
+      "when": {
+        "landuse": ["residential"]
+      }
+    },
+    {
+      "id": "building-residential",
+      "k": "p",
+      "when": {
+        "building": ["apartments", "residential"]
+      }
+    },
+    {
+      "id": "building-address",
+      "k": "p",
+      "when": {
+        "building": ["yes"]
+      },
+      "require": ["addr:street", "addr:suburb", "addr:neighbourhood"]
+    },
+    {
+      "id": "building-name",
+      "k": "p",
+      "when": {
+        "building": ["yes"]
+      },
+      "nameMatches": "apartment|apts?\\b|residen|society|co-?op\\b|coop\\b|housing|enclave|heights|towers?\\b|villas?\\b|complex\\b|\\bchs\\b|\\bchsl\\b|nagar\\b|colony"
+    }
+  ]
+}

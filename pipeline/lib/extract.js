@@ -15,140 +15,107 @@ import { IdMap, F64Pool } from './idmap.js';
 import { centroidOfPoints, insideBbox } from './geo.js';
 import { collapseSpace } from './normalize.js';
 
-const AREA_PLACES = new Set(['city', 'town', 'suburb', 'quarter', 'neighbourhood', 'locality']);
 const REL_AREA_TYPES = new Set(['multipolygon', 'boundary']);
 
-/** Residential / apartment vocabulary used for `building=yes` names. */
-export const RESIDENTIAL_NAME_RE =
-  /(?:apartment|apts?\b|residen|society|co-?op\b|coop\b|housing|enclave|heights|towers?\b|villas?\b|complex\b|\bchs\b|\bchsl\b|nagar\b|colony)/i;
-
-const KEY_ROLE = new Map([
-  ['name', 1],
-  ['name:en', 2],
-  ['place', 4],
-  ['landuse', 8],
-  ['building', 16],
-  ['addr:street', 32],
-  ['addr:suburb', 64],
-  ['addr:neighbourhood', 128],
-  ['type', 256],
-]);
-
-let roleStrings = null;
-let roleCache = null;
-
-/** String-table sid -> role bit, memoised per block. */
-function roleOf(strings, sid) {
-  if (strings !== roleStrings) {
-    roleStrings = strings;
-    roleCache = new Int16Array(strings.length + 1);
+/**
+ * Compile config/extract.json rules into what the extractor needs:
+ *   - `rules`: first-match-wins list with compiled regexes
+ *   - `wantedKeys`: the OSM tag keys readTags must keep (derived from the rules)
+ */
+export function compileRules(rules) {
+  const compiled = [];
+  const wanted = new Set(['name', 'name:en', 'type', 'addr:street', 'addr:suburb', 'addr:neighbourhood']);
+  for (const r of rules ?? []) {
+    if (r.enabled === false) continue;
+    const when = Object.entries(r.when).map(([key, values]) => {
+      wanted.add(key);
+      return [key, new Set(values)];
+    });
+    const require = r.require ?? null;
+    for (const key of require ?? []) wanted.add(key);
+    compiled.push({
+      id: r.id,
+      k: r.k,
+      when,
+      require,
+      nameRe: r.nameMatches ? new RegExp(r.nameMatches, 'i') : null,
+      t: r.t ?? null,
+    });
   }
-  let v = roleCache[sid];
-  if (v === 0) {
-    v = (KEY_ROLE.get(strings[sid]) ?? 0) + 1;
-    roleCache[sid] = v;
-  }
-  return v - 1;
+  return { rules: compiled, wantedKeys: [...wanted] };
 }
 
 /**
- * Materialise only the tag subset the pipeline cares about.
- * Returns null when none of the interesting keys are present, which is the
- * common case for the ~50M untagged/irrelevant ways in the extract.
+ * Returns a tag reader that keeps only the wanted keys. The sid -> slot cache
+ * is memoised per string table, which is the hot path over ~50M features.
+ * Slot 0 = uncached, 1 = not wanted, n+2 = wantedKeys[n].
  */
-function readTags(strings, ks, vs, n) {
-  if (n === 0) return null;
-  let out = null;
-  for (let i = 0; i < n; i += 1) {
-    const role = roleOf(strings, ks[i]);
-    if (role === 0) continue;
-    if (out === null) {
-      out = {
-        tagCount: n,
-        name: null,
-        nameEn: null,
-        place: null,
-        landuse: null,
-        building: null,
-        addrStreet: null,
-        addrSuburb: null,
-        addrNeigh: null,
-        relType: null,
-      };
+function makeTagReader(wantedKeys) {
+  const index = new Map(wantedKeys.map((k, i) => [k, i + 2]));
+  let lastStrings = null;
+  let cache = null;
+  return function readTags(strings, ks, vs, n) {
+    if (n === 0) return null;
+    if (strings !== lastStrings) {
+      lastStrings = strings;
+      cache = new Int16Array(strings.length + 1);
     }
-    const val = strings[vs[i]];
-    switch (role) {
-      case 1:
-        out.name = val;
-        break;
-      case 2:
-        out.nameEn = val;
-        break;
-      case 4:
-        out.place = val;
-        break;
-      case 8:
-        out.landuse = val;
-        break;
-      case 16:
-        out.building = val;
-        break;
-      case 32:
-        out.addrStreet = val;
-        break;
-      case 64:
-        out.addrSuburb = val;
-        break;
-      case 128:
-        out.addrNeigh = val;
-        break;
-      case 256:
-        out.relType = val;
-        break;
-      default:
-        break;
+    let out = null;
+    for (let i = 0; i < n; i += 1) {
+      const sid = ks[i];
+      let slot = cache[sid];
+      if (slot === 0) {
+        slot = index.get(strings[sid]) ?? 1;
+        cache[sid] = slot;
+      }
+      if (slot === 1) continue;
+      if (out === null) out = { tagCount: n };
+      out[wantedKeys[slot - 2]] = strings[vs[i]];
     }
-  }
-  return out;
+    return out;
+  };
 }
 
 /**
- * The single place where "is this a feature, and is it an area or a place?"
- * is decided.
- *
- *   k = 'a'  place in city|town|suburb|quarter|neighbourhood|locality
- *   k = 'p'  landuse=residential | building=apartments|residential |
- *            building=yes with addr:street / addr:suburb / addr:neighbourhood
- *            or residential vocabulary in the name
+ * The single place where "is this a feature, and is it an area or a place?" is
+ * decided. Driven entirely by the compiled rules from config/extract.json:
+ * rules are tried in order and the first match wins.
  */
-export function classify(tags) {
-  const name = collapseSpace(tags.name || tags.nameEn || '');
+export function classify(tags, rules) {
+  const name = collapseSpace(tags.name || tags['name:en'] || '');
   if (!name) return null;
-  if (tags.place && AREA_PLACES.has(tags.place)) {
-    return { k: 'a', name, type: `place=${tags.place}` };
-  }
-  if (tags.landuse === 'residential') {
-    return { k: 'p', name, type: 'landuse=residential' };
-  }
-  if (tags.building === 'apartments' || tags.building === 'residential') {
-    return { k: 'p', name, type: `building=${tags.building}` };
-  }
-  if (
-    tags.building === 'yes' &&
-    (tags.addrStreet || tags.addrSuburb || tags.addrNeigh || RESIDENTIAL_NAME_RE.test(name))
-  ) {
-    return { k: 'p', name, type: 'building=yes' };
+  for (const rule of rules) {
+    let matchedKey = null;
+    let matchedValue = null;
+    let ok = true;
+    for (const [key, values] of rule.when) {
+      const value = tags[key];
+      if (typeof value !== 'string' || !values.has(value)) {
+        ok = false;
+        break;
+      }
+      if (matchedKey === null) {
+        matchedKey = key;
+        matchedValue = value;
+      }
+    }
+    if (!ok) continue;
+    if (rule.require && !rule.require.some((key) => typeof tags[key] === 'string' && tags[key] !== '')) {
+      continue;
+    }
+    if (rule.nameRe && !rule.nameRe.test(name)) continue;
+    return { k: rule.k, name, type: rule.t ?? `${matchedKey}=${matchedValue}` };
   }
   return null;
 }
 
-/** Higher = better survivor when two records collide inside 150 m. */
+/** Higher = better survivor when two records collide inside the dedupe radius. */
 function richness(tags, polygon) {
   let r = polygon ? 4 : 0;
-  if (tags.addrSuburb) r += 2;
-  if (tags.addrNeigh) r += 2;
-  if (tags.addrStreet) r += 1;
-  if (tags.name && tags.nameEn) r += 1;
+  if (tags['addr:suburb']) r += 2;
+  if (tags['addr:neighbourhood']) r += 2;
+  if (tags['addr:street']) r += 1;
+  if (tags.name && tags['name:en']) r += 1;
   r += Math.min(tags.tagCount ?? 0, 8) * 0.25;
   return r;
 }
@@ -186,14 +153,14 @@ function scan(pbfPath, handlers) {
 }
 
 /** Pass A: candidate relations plus every multipolygon/boundary relation. */
-function passRelations(pbfPath, stats) {
+function passRelations(pbfPath, stats, readTags, rules) {
   const rels = new Map();
   scan(pbfPath, {
     onRelation(id, strings, ks, vs, n, roles, memids, mtypes, nMembers) {
       stats.relationsScanned += 1;
       const tags = readTags(strings, ks, vs, n);
-      const cls = tags ? classify(tags) : null;
-      const isAreaType = tags?.relType ? REL_AREA_TYPES.has(tags.relType) : false;
+      const cls = tags ? classify(tags, rules) : null;
+      const isAreaType = tags?.type ? REL_AREA_TYPES.has(tags.type) : false;
       if (!cls && !isAreaType) return;
       const memTypes = new Uint8Array(nMembers);
       const memIds = new Float64Array(nMembers);
@@ -232,7 +199,7 @@ function collectMembers(rels, candidateIds) {
 }
 
 /** Pass B: candidate ways + geometry for untagged member ways of relations. */
-function passWays(pbfPath, neededWays, stats) {
+function passWays(pbfPath, neededWays, stats, readTags, rules) {
   const candidates = [];
   const memberGeom = new Map();
   const refPool = new F64Pool(1 << 20);
@@ -246,7 +213,7 @@ function passWays(pbfPath, neededWays, stats) {
       let cls = null;
       if (n > 0) {
         tags = readTags(strings, ks, vs, n);
-        if (tags) cls = classify(tags);
+        if (tags) cls = classify(tags, rules);
       }
       if (!cls && !needed) return;
       const start = refPool.length;
@@ -262,8 +229,8 @@ function passWays(pbfPath, neededWays, stats) {
           name: cls.name,
           type: cls.type,
           rich: richness(tags, nRefs >= 4),
-          addrSuburb: tags.addrSuburb,
-          addrNeigh: tags.addrNeigh,
+          addrSuburb: tags['addr:suburb'],
+          addrNeigh: tags['addr:neighbourhood'],
           start,
           len: nRefs,
         });
@@ -277,7 +244,7 @@ function passWays(pbfPath, neededWays, stats) {
 }
 
 /** Pass C: node coordinates (only reserved ids) + tagged node features. */
-function passNodes(pbfPath, { refPool, neededNodes }, stats) {
+function passNodes(pbfPath, { refPool, neededNodes }, stats, readTags, rules) {
   const ids = refPool.copySortedUnique();
   const map = new IdMap(ids.length + neededNodes.size);
   for (let i = 0; i < ids.length; i += 1) map.reserve(ids[i]);
@@ -291,7 +258,7 @@ function passNodes(pbfPath, { refPool, neededNodes }, stats) {
       if (n > 0) {
         const tags = readTags(strings, ks, vs, n);
         if (tags) {
-          const cls = classify(tags);
+          const cls = classify(tags, rules);
           if (cls) {
             stats.candidateNodes += 1;
             nodeFeatures.push({
@@ -301,8 +268,8 @@ function passNodes(pbfPath, { refPool, neededNodes }, stats) {
               name: cls.name,
               type: cls.type,
               rich: richness(tags, false),
-              addrSuburb: tags.addrSuburb,
-              addrNeigh: tags.addrNeigh,
+              addrSuburb: tags['addr:suburb'],
+              addrNeigh: tags['addr:neighbourhood'],
               lat,
               lon,
               polygon: false,
@@ -412,13 +379,18 @@ function pushIfInIndia(features, feature, indiaBbox, stats) {
 /**
  * Run the three passes and return every candidate feature with coordinates.
  *
- * @param {{pbfPath:string, indiaBbox:number[], log?:object}} opts
+ * @param {{pbfPath:string, indiaBbox?:number[], rules:Array<object>, log?:object}} opts
  * @returns {{features:Array<object>, stats:object}}
  */
-export function extractFeatures({ pbfPath, indiaBbox = [6, 68, 38, 98], log = null }) {
+export function extractFeatures({ pbfPath, indiaBbox = [6, 68, 38, 98], rules, log = null }) {
   const stats = newStats();
+  const compiled = compileRules(rules);
+  const readTags = makeTagReader(compiled.wantedKeys);
+  log?.info(
+    `extract rules: ${compiled.rules.length} active, keeping tag keys: ${compiled.wantedKeys.join(', ')}`,
+  );
 
-  const rels = passRelations(pbfPath, stats);
+  const rels = passRelations(pbfPath, stats, readTags, compiled.rules);
   log?.info(
     `pass A (relations): scanned ${stats.relationsScanned}, candidates ${stats.candidateRelations}, kept ${rels.size}`,
   );
@@ -428,12 +400,24 @@ export function extractFeatures({ pbfPath, indiaBbox = [6, 68, 38, 98], log = nu
   const { neededWays, neededNodes } = collectMembers(rels, candidateRelIds);
   log?.info(`relation members needed: ${neededWays.size} ways, ${neededNodes.size} nodes`);
 
-  const { candidates: wayCandidates, memberGeom, refPool } = passWays(pbfPath, neededWays, stats);
+  const { candidates: wayCandidates, memberGeom, refPool } = passWays(
+    pbfPath,
+    neededWays,
+    stats,
+    readTags,
+    compiled.rules,
+  );
   log?.info(
     `pass B (ways): scanned ${stats.waysScanned}, candidates ${stats.candidateWays}, member-only ways ${stats.memberWaysStored}`,
   );
 
-  const { map, nodeFeatures } = passNodes(pbfPath, { refPool, neededNodes }, stats);
+  const { map, nodeFeatures } = passNodes(
+    pbfPath,
+    { refPool, neededNodes },
+    stats,
+    readTags,
+    compiled.rules,
+  );
   log?.info(
     `pass C (nodes): scanned ${stats.nodesScanned}, coords kept ${map.size}, node features ${nodeFeatures.length}`,
   );
@@ -495,8 +479,8 @@ export function extractFeatures({ pbfPath, indiaBbox = [6, 68, 38, 98], log = nu
         name: rel.cls.name,
         type: rel.cls.type,
         rich: richness(rel.tags, true),
-        addrSuburb: rel.tags.addrSuburb,
-        addrNeigh: rel.tags.addrNeigh,
+        addrSuburb: rel.tags['addr:suburb'],
+        addrNeigh: rel.tags['addr:neighbourhood'],
         lat: c.lat,
         lon: c.lon,
         polygon: c.polygon,

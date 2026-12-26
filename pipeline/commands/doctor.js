@@ -43,18 +43,20 @@ export async function runDoctor(flags) {
     config = loadConfig();
     const metro = config.buckets.filter((b) => b.kind === 'metro').length;
     const state = config.buckets.filter((b) => b.kind === 'state').length;
-    const aliasCities = Object.keys(config.aliases.cities ?? {}).length;
+    const ruleCount = config.extract.rules.filter((r) => r.enabled !== false).length;
+    const overrideCities = config.cityOverrides.size;
     line(
       'pass',
       'config',
-      `${config.buckets.length} buckets (${metro} metro, ${state} state), ${aliasCities} alias city block(s)`,
+      `${config.buckets.length} buckets (${metro} metro, ${state} state), ` +
+        `${ruleCount} extract rule(s), ${overrideCities} city override(s)`,
     );
   } catch (err) {
     line(
       'fail',
       'config',
       err.message,
-      'Fix config/cities.json or config/aliases.json (JSON syntax, bbox, duplicate ids).',
+      'Fix config/cities.json, config/extract.json, config/overrides.json or config/cities/<id>.json.',
     );
   }
 

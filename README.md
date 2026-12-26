@@ -7,19 +7,33 @@ This repo holds the pipeline only: config, extraction, build, validation,
 publishing. No app code, no backend, no database code.
 
 ```text
-config/cities.json     metro buckets + state fallback buckets (bboxes)
-config/aliases.json    spelling / synonym overrides (Hinjewadi -> Hinjawadi, Shree/Shri/CHS, ...)
-pipeline/index.js      CLI: doctor | build | validate | inspect | decode | upload
-pipeline/lib/          zero-dependency PBF reader, extractor, sharder, SigV4 R2 client
-pipeline/commands/     one file per CLI verb
-pipeline/test/         node:test suite + a tiny PBF writer used as a fixture generator
-docs/                  step-by-step guides (build, R2 setup, publish, CI, troubleshooting)
-.github/workflows/     publish-r2.yml.disabled (CI parked; publishing is manual for now)
+config/cities.json       metro buckets + state fallback buckets (bboxes, default names)
+config/extract.json      which OSM tags become records (the "type" control)
+config/overrides.json    common (all-India) name overrides (Shree/Shri/CHS, ...)
+config/cities/<id>.json  per-city overrides: display name, spellings, manual areas/places
+pipeline/index.js        CLI: doctor | build | validate | inspect | decode | upload
+pipeline/lib/            zero-dependency PBF reader, extractor, sharder, SigV4 R2 client
+pipeline/commands/       one file per CLI verb
+pipeline/test/           node:test suite + a tiny PBF writer used as a fixture generator
+docs/                    step-by-step guides (build, R2 setup, publish, CI, troubleshooting)
+.github/workflows/       publish-r2.yml.disabled (CI parked; publishing is manual for now)
 ```
 
 Nothing generated is ever committed: `dist/`, `data/`, `readable/`,
 `*.osm.pbf`, `*.sqlite`, `*.duckdb` and `.env` are git-ignored. Git holds code,
-config, alias overrides and workflows only.
+config (including per-city overrides) and workflows only.
+
+### Config files
+
+| file | what it controls |
+|------|------------------|
+| `config/cities.json` | buckets: `id`, default display name `n`, `kind`, `bbox` |
+| `config/extract.json` | which OSM tags become records and what `k` / `t` they get |
+| `config/overrides.json` | common name, spelling and dedupe-token overrides |
+| `config/cities/<id>.json` | per-city `displayName`, spellings, `addAreas`, `addPlaces` |
+
+Details: [docs/06-extraction-rules.md](docs/06-extraction-rules.md) and
+[docs/07-city-overrides.md](docs/07-city-overrides.md).
 
 ---
 
@@ -62,7 +76,7 @@ v2026-12/
 | `c` | canonical bucket slug (same as the folder name) |
 | `a` | **only on `"p"`**: parent area name; always present and always resolvable |
 | `g` | `[lat, lon]`, 5 decimals (~1.1 m), always inside India |
-| `t` | source tag: `place=*`, `landuse=residential`, `building=*`, `addr:suburb`, `addr:neighbourhood` |
+| `t` | source tag: `place=*`, `landuse=residential`, `building=*`, `amenity=college\|university`, `junction=*`, `highway=traffic_signals\|motorway_junction\|mini_roundabout`, `addr:suburb`, `addr:neighbourhood`, or `manual` |
 
 No GPS columns, no scope columns: every entry is an area or a place, and every
 place carries its parent area. Full rules:
@@ -118,7 +132,7 @@ first publish if you want it.
 | `node pipeline/index.js upload` | **REMOTE WRITE** | publish to R2: shards, then `cities.json`, then `manifest.json` last |
 | `node pipeline/index.js upload --prune` | **REMOTE DELETE** | also delete remote objects the new manifest does not list |
 
-`npm test` runs the whole suite (36 tests, no network, no dependencies).
+`npm test` runs the whole suite (no network, no dependencies).
 `node pipeline/index.js help` prints every flag.
 
 Only the last two lines change what the app can download. The ordered
@@ -138,6 +152,7 @@ walkthrough, with timings and "safe to cancel?" for each step, is
 | [docs/04-github-actions.md](docs/04-github-actions.md) | you want CI to build and publish for you |
 | [docs/05-troubleshooting.md](docs/05-troubleshooting.md) | a step failed and you need to know what to check |
 | [docs/06-extraction-rules.md](docs/06-extraction-rules.md) | you want to change what ends up in the dataset |
+| [docs/07-city-overrides.md](docs/07-city-overrides.md) | you want to rename a city or add/correct records for one city |
 
 Each guide is independent and stops at a checkable milestone, so you never have
 to reach the end to have something useful.

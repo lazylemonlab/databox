@@ -4,36 +4,50 @@ Everything the dataset contains is decided in four places:
 
 | what | file |
 |------|------|
-| which OSM features become records | `pipeline/lib/extract.js` (`classify`) |
+| which OSM features become records | `config/extract.json` |
 | which bucket a record lands in | `config/cities.json` |
-| how names are spelled / merged | `config/aliases.json` |
+| how names are spelled / merged | `config/overrides.json` + `config/cities/<id>.json` |
+| per-city display name, manual areas/places | `config/cities/<id>.json` |
 | dedupe, parent area, shard split | `pipeline/lib/assemble.js`, `pipeline/lib/shard.js` |
 
 Change any of them, run `npm test`, rebuild, `validate`, done.
 
 ---
 
-## 1. What becomes a record
+## 1. What becomes a record (`config/extract.json`)
 
 Only features with a non-empty `name` or `name:en`.
 
-**Areas (`"k":"a"`)** - `place` is one of:
+Everything else is decided by the ordered `rules` list in `config/extract.json`.
+Rules are tried top to bottom and the **first match wins**:
 
-```text
-city, town, suburb, quarter, neighbourhood, locality
-```
+| rule id | k | matches | record `t` |
+|---------|---|---------|------------|
+| `place` | `a` | `place` = city, town, suburb, quarter, neighbourhood, locality, village, hamlet | `place=<value>` |
+| `junction` | `a` | `junction` = yes, roundabout, mini_roundabout | `junction=<value>` |
+| `highway-junction` | `a` | `highway` = traffic_signals, motorway_junction, mini_roundabout | `highway=<value>` |
+| `amenity-college` | `p` | `amenity` = college, university | `amenity=<value>` |
+| `landuse-residential` | `p` | `landuse` = residential | `landuse=residential` |
+| `building-residential` | `p` | `building` = apartments, residential | `building=<value>` |
+| `building-address` | `p` | `building` = yes **and** an `addr:*` tag | `building=yes` |
+| `building-name` | `p` | `building` = yes **and** the name looks residential | `building=yes` |
 
-**Places (`"k":"p"`)** - any of:
+`k = "a"` is an area / locality, `k = "p"` is a place (society, apartment
+block, college, ...).
 
-```text
-landuse=residential
-building=apartments
-building=residential
-building=yes  AND (addr:street OR addr:suburb OR addr:neighbourhood
-                   OR the name matches the residential vocabulary)
-```
+Rule fields:
 
-The residential vocabulary (`RESIDENTIAL_NAME_RE` in `extract.js`):
+| field | meaning |
+|-------|---------|
+| `id` | unique label for reports |
+| `k` | `"a"` or `"p"` |
+| `when` | `{ "<osm key>": ["<value>", ...] }` — the feature must carry one of these values |
+| `require` | optional list of OSM keys; at least one must be present (AND with `when`) |
+| `nameMatches` | optional case-insensitive regex the name must match |
+| `t` | optional value stored in the record's `t`; default is `"<key>=<actual value>"` |
+| `enabled` | optional; `false` switches the rule off without deleting it |
+
+The residential vocabulary used by `building-name`:
 
 ```text
 apartment, apt, residency, society, co-op, coop, housing, enclave, heights,
@@ -43,8 +57,15 @@ tower(s), villa(s), complex, CHS, CHSL, nagar, colony
 `building=yes` + that regex is deliberately broad: most Indian apartment
 blocks are mapped as `building=yes` with a name like "XYZ Residency".
 
+`pipeline/lib/extract.js` derives the tag keys it keeps from the rules, so
+adding a new `when` / `require` key here is enough — no code change.
+
+**To export less**, delete a value or a whole rule (or set `"enabled": false`)
+and rebuild. For example, removing `"village"` and `"hamlet"` from the `place`
+rule drops ~276k rural area records from the all-India build.
+
 Areas win over places: a polygon with `place=suburb` **and**
-`landuse=residential` is an area.
+`landuse=residential` matches `place` first and becomes an area.
 
 Nodes, ways and multipolygon relations are all eligible. Ways/multipolygons are
 collapsed to one point:
@@ -67,6 +88,9 @@ Anything outside `lat 6..38, lon 68..98` is dropped.
 
 - `id` is the folder name and the `c` value on every record. **Keep it stable**:
   apps cache by it.
+- `n` is the **default** display name. The app-facing name can be overridden
+  per city with `displayName` in `config/cities/<id>.json` (see
+  [07-city-overrides.md](07-city-overrides.md)).
 - `kind: "metro"` = a metro area, possibly several twin cities merged
   (`pune` = Pune + Pimpri-Chinchwad, `mumbai` = Mumbai + Thane + Navi Mumbai,
   `delhi` = Delhi + Noida + Gurugram + Ghaziabad + Faridabad,
@@ -112,37 +136,56 @@ its bbox.
 
 ---
 
-## 3. Aliases (`config/aliases.json`)
+## 3. Names, aliases and per-city overrides
 
-Applied at **build** time, so the published shards already contain the
-canonical spelling.
+Name overrides are applied at **build** time, so the published shards already
+contain the canonical spelling. There are two layers:
+
+- `config/overrides.json` — common rules for every bucket.
+- `config/cities/<id>.json` — per-city rules; override the common ones.
+
+Both use the same name fields:
 
 ```json
-{ "cities": { "pune": {
-    "names":        { "hinjewadi": "Hinjawadi", "pcmc": "Pimpri-Chinchwad" },
-    "tokenAliases": { "hinjewadi": "hinjawadi", "shree": "shri" },
-    "dropTokens":   ["chs", "chsl", "society", "ltd"] } } }
+{ "names":         { "hinjewadi phase 2": "Hinjewadi Phase 2" },
+  "displayTokens": { "hinjawadi": "Hinjewadi" },
+  "tokenAliases":  { "hinjawadi": "hinjewadi" },
+  "dropTokens":    ["chs", "ltd"] }
 ```
 
-- `names` - full-name override (case/whitespace insensitive). Changes the
+- `names` - exact full-name override (case/whitespace insensitive). Changes the
   **display name** and therefore the dedupe key.
+- `displayTokens` - per-word display fix applied to every name in the bucket.
+  `"hinjawadi": "Hinjewadi"` turns `Hinjawadi Hills` into `Hinjewadi Hills` and
+  `Aspiria Society, Hinjawadi, Pune` into `Aspiria Society, Hinjewadi, Pune`.
 - `tokenAliases` - per-word normalisation used only for the dedupe key.
 - `dropTokens` - words removed from the dedupe key, so
   `Shree Residency CHS` and `Shri Residency` collapse into one record.
-- `global` applies to every bucket; a city block overrides it.
 
-Typical uses: one-off spelling fixes (`Hinjewadi` -> `Hinjawadi`), merging two
-OSM spellings of the same locality (`Greater Kailash 1` vs `Greater Kailash I`),
-and stripping society noise.
+A city file additionally supports `displayName` and manual records
+(`addAreas`, `addPlaces`). See
+[07-city-overrides.md](07-city-overrides.md) for the full reference.
+
+Typical uses: one-off spelling fixes (`Hinjewadi`), merging two OSM spellings of
+the same locality (`Greater Kailash 1` vs `Greater Kailash I`), shortening the
+app-facing city name (`Pune` instead of `Pune & Pimpri-Chinchwad`), and adding
+a locality or landmark OSM does not have.
 
 ---
 
 ## 4. Dedupe
 
-Same normalised name **and** same kind within **150 m** -> one record
-(`DEDUPE_RADIUS_M` in `assemble.js`).
+Same normalised name **and** same kind collapse to one record when they are
+within:
 
-The survivor is chosen by richness:
+- **300 m** when both come from the same source type (`DEDUPE_RADIUS_M`),
+- **1000 m** when they come from different source types
+  (`CROSS_TYPE_DEDUPE_RADIUS_M`) — e.g. a society mapped both as
+  `landuse=residential` and as `building=apartments` is almost always the same
+  place.
+
+The survivor is chosen by richness (manual overrides score 1000, so they always
+win):
 
 - +4 polygon (vs node)
 - +2 `addr:suburb`, +2 `addr:neighbourhood`, +1 `addr:street`
@@ -157,6 +200,9 @@ Then ties break alphabetically so builds stay reproducible.
 
 In order:
 
+0. **Manual parent** from `config/cities/<id>.json` `addPlaces[].a`. It must be
+   an area in the same bucket or the bucket display name; otherwise the build
+   fails with the file name and the place name.
 1. **`addr:suburb` / `addr:neighbourhood` tag.** Cleaned first: first value of a
    `;` list, 3-60 chars, must contain a letter. Matched against existing areas
    with the dedupe key (so aliases apply).
@@ -168,7 +214,8 @@ In order:
 2. **Nearest area within 5 km** (`PARENT_RADIUS_M`), searched globally across all
    buckets - a place in `mh-rest` next to Mumbai correctly inherits *Andheri*.
 3. **Nearest area inside the same bucket** (no distance limit).
-4. **The bucket display name**, if the bucket has no areas at all.
+4. **The bucket display name** (`displayName` if overridden, else `n`), if the
+   bucket has no areas at all.
 
 `validate` enforces 1-4: a place whose `a` is neither an area in the dataset nor
 the bucket display name is a hard failure.
@@ -209,12 +256,17 @@ In practice the all-India build has **no split shards**: the biggest is 26 KB
 
 | knob | where | default |
 |------|-------|---------|
-| which features qualify | `extract.js` -> `classify()` | see section 1 |
-| residential name words | `extract.js` -> `RESIDENTIAL_NAME_RE` | see section 1 |
+| which features qualify | `config/extract.json` -> `rules` | see section 1 |
+| residential name words | `config/extract.json` -> `building-name.nameMatches` | see section 1 |
 | India bbox | `config/cities.json` -> `india_bbox` | `[6, 68, 38, 98]` |
 | buckets + bboxes | `config/cities.json` | 80 metro, 35 state |
-| spellings / merges | `config/aliases.json` | pune block + global tokens |
-| dedupe radius | `assemble.js` -> `DEDUPE_RADIUS_M` | 150 m |
+| default bucket names | `config/cities.json` -> `n` | e.g. `Pune & Pimpri-Chinchwad` |
+| app-facing bucket names | `config/cities/<id>.json` -> `displayName` | falls back to `n` |
+| common spellings / merges | `config/overrides.json` | global tokens + drop tokens |
+| per-city spellings / merges | `config/cities/<id>.json` | pune: Hinjewadi, PCMC, ... |
+| manual areas / places | `config/cities/<id>.json` -> `addAreas` / `addPlaces` | none |
+| dedupe radius (same type) | `assemble.js` -> `DEDUPE_RADIUS_M` | 300 m |
+| dedupe radius (cross type) | `assemble.js` -> `CROSS_TYPE_DEDUPE_RADIUS_M` | 1000 m |
 | parent search radius | `assemble.js` -> `PARENT_RADIUS_M` | 5000 m |
 | split threshold | `normalize.js` -> `SHARD_SPLIT_THRESHOLD_BYTES` | 60 KB |
 | coordinate precision | `geo.js` -> `round5` | 5 decimals (~1.1 m) |
@@ -227,16 +279,21 @@ After changing any of them: `npm test`, rebuild, `validate`, `inspect`.
 
 ```text
 input          1.72 GB, 263,701,721 nodes / 30,346,244 ways / 207,250 relations scanned
-candidates     79,427 ways + 34,587 nodes + 2,137 relations -> 116,149 raw features
-after dedupe   32,145 areas + 79,902 places = 112,047 records
-parents        532 from addr tags (106 areas synthesized), 74,842 from nearest-5km,
-               4,528 from nearest-in-bucket, 0 bucket fallbacks
-output         13,257 objects, 3.8 MB gzipped, 115 buckets
-runtime        82 s build + 10 s validate
+candidates     89,183 ways + 322,007 nodes + 2,359 relations -> 413,547 raw features
+after dedupe   316,245 areas + 88,684 places = 404,929 records
+parents        569 from addr tags (114 areas synthesized), 87,513 from nearest-5km,
+               602 from nearest-in-bucket, 0 bucket fallbacks
+output         17,683 objects, 8.4 MB gzipped, 115 buckets
+runtime        95 s build + 14 s validate
 ```
 
-Largest buckets: `kl-rest` 24,121, `mumbai` 14,439, `bengaluru` 8,768,
-`delhi` 6,673, `pune` 4,914, `hyderabad` 4,373.
+Largest metro buckets: `mumbai` 15,103, `bengaluru` 10,236, `delhi` 7,301,
+`pune` 5,329, `hyderabad` 5,238. Largest state buckets: `kl-rest` 36,674,
+`mp-rest` 34,937, `tn-rest` 28,432, `ct-rest` 26,145, `tg-rest` 25,727.
+
+Most of the growth over the earlier build is `place=village` (180,084) and
+`place=hamlet` (96,581); the rest is `junction=*` (~7,200), `amenity=college`
+(8,403) and `amenity=university` (1,574).
 
 ---
 
@@ -254,8 +311,11 @@ Largest buckets: `kl-rest` 24,121, `mumbai` 14,439, `bengaluru` 8,768,
 - **Orphan-free by construction.** If a bucket has no areas, its places get the
   bucket display name, so `a` is never empty.
 - **`building=yes` noise.** Very generic names ("Building A") can slip in if they
-  also carry an address tag. Add the noise to `dropTokens` or narrow
-  `classify()` if it bothers you.
+  also carry an address tag. Add the noise to `dropTokens` or switch off /
+  narrow the `building-address` rule in `config/extract.json` if it bothers you.
+- **Villages and hamlets are included by default.** `place=village|hamlet` adds
+  ~276k rural areas to the all-India build. Remove those two values from the
+  `place` rule in `config/extract.json` if you only want urban localities.
 - **Version folders accumulate on R2.** Old `v*` folders are never deleted
   unless you pass `upload --prune`.
 - **Shards are keyed by name, not by content.** Re-running a build for the same

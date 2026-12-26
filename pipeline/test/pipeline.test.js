@@ -110,7 +110,7 @@ test('build + validate for the pune bucket only', async () => {
     cities.map((c) => c.id),
     ['pune'],
   );
-  assert.equal(cities[0].n, 'Pune & Pimpri-Chinchwad');
+  assert.equal(cities[0].n, 'Pune');
   assert.deepEqual(cities[0].split, []);
 
   const records = readCity(out, 'v-test', 'pune');
@@ -119,7 +119,7 @@ test('build + validate for the pune bucket only', async () => {
 
   assert.deepEqual(
     areas.map((r) => r.n).sort(),
-    ['Balewadi', 'Baner', 'Hinjawadi', 'Magarpatta City', 'Wakad'],
+    ['Balewadi', 'Baner', 'Hinjewadi', 'Magarpatta City', 'Wakad'],
   );
   assert.equal(places.length, 4, `places: ${places.map((p) => p.n).join(', ')}`);
 
@@ -131,7 +131,7 @@ test('build + validate for the pune bucket only', async () => {
 
   // parent area from addr:suburb, through the alias table
   const blueSky = places.find((p) => p.n === 'Blue Sky Apartments');
-  assert.equal(blueSky.a, 'Hinjawadi');
+  assert.equal(blueSky.a, 'Hinjewadi');
   assert.equal(blueSky.c, 'pune');
   assert.equal(blueSky.t, 'building=yes');
 

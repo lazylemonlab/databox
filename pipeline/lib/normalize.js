@@ -78,18 +78,46 @@ export function makeAliasContext(aliases, cityId) {
     }
   }
 
-  return { cityId: cityId ?? '*', names, tokens, dropTokens };
+  const displayTokens = new Map();
+  for (const src of [g.displayTokens ?? {}, c.displayTokens ?? {}]) {
+    for (const [k, v] of Object.entries(src)) {
+      const key = collapseSpace(k).toLowerCase();
+      const val = collapseSpace(v);
+      if (key && val) displayTokens.set(key, val);
+    }
+  }
+
+  return { cityId: cityId ?? '*', names, tokens, dropTokens, displayTokens };
 }
 
 const EMPTY_CTX = makeAliasContext({}, undefined);
 export const defaultAliasContext = EMPTY_CTX;
 
-/** Display name after manual alias overrides (Hinjewadi -> Hinjawadi). */
+/**
+ * Display name after manual overrides: an exact `names` match wins, otherwise
+ * every word is run through `displayTokens` (so "Hinjawadi Hills" becomes
+ * "Hinjewadi Hills" without listing the whole name).
+ */
 export function canonicalName(raw, ctx = EMPTY_CTX) {
   const collapsed = collapseSpace(raw);
   if (!collapsed) return '';
   const mapped = ctx.names.get(collapsed.toLowerCase());
-  return mapped ?? collapsed;
+  if (mapped) return mapped;
+  if (ctx.displayTokens && ctx.displayTokens.size > 0) {
+    // Split into word runs and separators so "Hinjawadi," and "Hinjewadi-Phase"
+    // are fixed too, while punctuation and spacing stay untouched.
+    const parts = collapsed.split(/([^A-Za-z0-9]+)/);
+    let changed = false;
+    for (let i = 0; i < parts.length; i += 2) {
+      const fix = ctx.displayTokens.get(parts[i].toLowerCase());
+      if (fix) {
+        parts[i] = fix;
+        changed = true;
+      }
+    }
+    if (changed) return parts.join('');
+  }
+  return collapsed;
 }
 
 /**

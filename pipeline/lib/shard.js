@@ -149,7 +149,7 @@ export function writeVersion({
         records: file.records,
       });
     }
-    cityEntries.push({ id: bucket.id, n: bucket.n, bbox: bucket.bbox, split });
+    cityEntries.push({ id: bucket.id, n: bucket.displayName ?? bucket.n, bbox: bucket.bbox, split });
     perCityCounts[cityId] = {
       records: cityRecords.length,
       shards: files.length,
