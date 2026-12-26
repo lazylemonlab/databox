@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "notes": [
+    "Per-city overrides. Copy this file to config/cities/<bucket id>.json (e.g. pune.json) and fill in only what you need.",
+    "Files whose name starts with an underscore are ignored by the loader.",
+    "displayName  : name shown in the app instead of the default from config/cities.json (null = keep the default).",
+    "names        : exact full-name -> canonical display name (overrides config/overrides.json).",
+    "displayTokens: word-level spelling fix applied to every display name in this bucket.",
+    "tokenAliases : word-level normalisation used only for the dedupe key.",
+    "dropTokens   : words removed from the dedupe key.",
+    "addAreas     : extra areas to add even when OSM has no matching feature: { \"n\": \"...\", \"lat\": 18.6, \"lon\": 73.7, \"t\": \"manual\" }",
+    "addPlaces    : extra places: { \"n\": \"...\", \"lat\": 18.6, \"lon\": 73.7, \"a\": \"parent area\", \"t\": \"manual\" }",
+    "               `a` is optional; when set it must be an area in this bucket or the bucket display name.",
+    "Everything here is applied at build time; rebuild + validate after editing."
+  ],
+  "displayName": null,
+  "names": {},
+  "displayTokens": {},
+  "tokenAliases": {},
+  "dropTokens": [],
+  "addAreas": [],
+  "addPlaces": []
+}

@@ -1,0 +1,110 @@
+name: Publish dataset to Cloudflare R2
+
+# Builds the offline all-India locality dataset from Geofabrik's
+# india-latest.osm.pbf, validates it, then syncs ./dist to Cloudflare R2.
+# Only objects whose sha256 differs from the published manifest are uploaded,
+# and manifest.json is written last.
+
+on:
+  push:
+    branches: [develop]
+    paths:
+      - 'config/**'
+      - 'pipeline/**'
+      - 'package.json'
+      - '.github/workflows/publish-r2.yml'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Compute the upload plan only (never writes to R2)'
+        type: boolean
+        default: true
+      version:
+        description: 'Dataset version folder (blank = vYYYY-MM, UTC)'
+        type: string
+        default: ''
+      city:
+        description: 'Build a single bucket for a smoke test, e.g. pune (blank = all India)'
+        type: string
+        default: ''
+      pbf_url:
+        description: 'Source .osm.pbf URL'
+        type: string
+        default: 'https://download.geofabrik.de/asia/india-latest.osm.pbf'
+
+concurrency:
+  group: publish-r2-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+      PBF_URL: ${{ inputs.pbf_url || 'https://download.geofabrik.de/asia/india-latest.osm.pbf' }}
+      VERSION: ${{ inputs.version || '' }}
+      CITY: ${{ inputs.city || '' }}
+      # Push runs only publish for real when the repository variable
+      # PUBLISH_ENABLED is set to 'true'. Otherwise they run as a dry run.
+      # Manual runs follow their own dry_run input.
+      DRY_RUN: ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) || (github.event_name != 'workflow_dispatch' && vars.PUBLISH_ENABLED != 'true') }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Unit tests (no network, no dependencies)
+        run: npm test
+
+      - name: Download source extract
+        run: |
+          set -euo pipefail
+          mkdir -p data
+          echo "Downloading $PBF_URL"
+          curl -fL --retry 3 --retry-delay 5 --retry-connrefused -o data/source.osm.pbf "$PBF_URL"
+          ls -lh data/source.osm.pbf
+
+      - name: Build shards
+        run: |
+          set -euo pipefail
+          ARGS=(--pbf data/source.osm.pbf)
+          if [ -n "$VERSION" ]; then ARGS+=(--version "$VERSION"); fi
+          if [ -n "$CITY" ]; then ARGS+=(--city "$CITY"); fi
+          node pipeline/index.js build "${ARGS[@]}"
+
+      - name: Validate shards
+        run: node pipeline/index.js validate
+
+      - name: Sync to Cloudflare R2
+        run: |
+          set -euo pipefail
+          ARGS=()
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "DRY RUN: computing the upload plan only"
+            ARGS+=(--dry-run)
+          fi
+          node pipeline/index.js upload ${ARGS[@]+"${ARGS[@]}"}
+
+      - name: Upload build output as an artifact (for inspection)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: databox-dist-${{ github.run_number }}
+          path: |
+            dist/manifest.json
+            dist/build-report.json
+            dist/*/cities.json
+          retention-days: 7
+          if-no-files-found: warn

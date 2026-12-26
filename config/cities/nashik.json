@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "notes": [
+    "Ready to fill. See config/cities/_template.json for the field meanings.",
+    "Known gaps that are NOT in OSM (left for you to add):",
+    "  addPlaces: \"Bhujbal Knowledge City\" (college)",
+    "  addAreas : \"Tarwala Nagar\"",
+    "K. K. Wagh college is already picked up automatically (amenity=college in OSM)."
+  ],
+  "displayName": null,
+  "names": {},
+  "displayTokens": {},
+  "tokenAliases": {},
+  "dropTokens": [],
+  "addAreas": [],
+  "addPlaces": []
+}

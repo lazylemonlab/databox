@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "notes": [
+    "Display name only for now; add aliases or manual areas/places here as needed.",
+    "The default name from config/cities.json (\"Mumbai Metropolitan Region\") stays available there."
+  ],
+  "displayName": "Mumbai"
+}
