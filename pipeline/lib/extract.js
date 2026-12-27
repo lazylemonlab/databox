@@ -12,24 +12,33 @@
 
 import { openPbf, decodeBlob, parsePrimitiveBlock } from './pbf.js';
 import { IdMap, F64Pool } from './idmap.js';
-import { centroidOfPoints, insideBbox } from './geo.js';
-import { collapseSpace } from './normalize.js';
+import { centroidOfPoints, insideBbox, METERS_PER_DEG_LAT } from './geo.js';
+import { cleanName, collapseSpace, fold } from './normalize.js';
 
 const REL_AREA_TYPES = new Set(['multipolygon', 'boundary']);
 
+/** Tag keys kept on every feature, whatever the rules say (section 3). */
+const BASE_WANTED = [
+  'name', 'name:en', 'type',
+  'addr:full', 'addr:street', 'addr:place', 'addr:suburb', 'addr:neighbourhood',
+  'alt_name', 'old_name', 'official_name', 'wikidata',
+];
+
 /**
- * Compile config/extract.json rules into what the extractor needs:
- *   - `rules`: first-match-wins list with compiled regexes
- *   - `wantedKeys`: the OSM tag keys readTags must keep (derived from the rules)
+ * Compile config/extract.json into what the extractor needs:
+ *   - `rules`: first-match-wins list with compiled value sets (`"*"` = any value)
+ *   - `excludes`: tag/value pairs dropped before any rule runs
+ *   - `wantedKeys`: the OSM tag keys readTags must keep (derived from the config)
  */
-export function compileRules(rules) {
+export function compileRules(rules, exclude = []) {
   const compiled = [];
-  const wanted = new Set(['name', 'name:en', 'type', 'addr:street', 'addr:suburb', 'addr:neighbourhood']);
+  const wanted = new Set(BASE_WANTED);
   for (const r of rules ?? []) {
     if (r.enabled === false) continue;
     const when = Object.entries(r.when).map(([key, values]) => {
       wanted.add(key);
-      return [key, new Set(values)];
+      const any = values.includes('*');
+      return [key, { any, values: new Set(values.filter((v) => v !== '*')) }];
     });
     const require = r.require ?? null;
     for (const key of require ?? []) wanted.add(key);
@@ -42,7 +51,13 @@ export function compileRules(rules) {
       t: r.t ?? null,
     });
   }
-  return { rules: compiled, wantedKeys: [...wanted] };
+  const excludes = (exclude ?? []).map((entry) =>
+    Object.entries(entry).map(([key, values]) => {
+      wanted.add(key);
+      return [key, new Set(values)];
+    }),
+  );
+  return { rules: compiled, excludes, wantedKeys: [...wanted] };
 }
 
 /**
@@ -79,18 +94,28 @@ function makeTagReader(wantedKeys) {
 /**
  * The single place where "is this a feature, and is it an area or a place?" is
  * decided. Driven entirely by the compiled rules from config/extract.json:
- * rules are tried in order and the first match wins.
+ * excludes are checked first, then rules in order, first match wins.
+ *
+ * @param {object} tags     the retained OSM tags
+ * @param {{rules:Array, excludes:Array}} compiled  output of compileRules()
  */
-export function classify(tags, rules) {
-  const name = collapseSpace(tags.name || tags['name:en'] || '');
+export function classify(tags, compiled) {
+  // English-only display name: prefer `name:en`, else `name`; cleaned and
+  // dropped when it carries a URL, a phone number or is too long.
+  const name = cleanName(tags['name:en'] || '') || cleanName(tags.name || '');
   if (!name) return null;
-  for (const rule of rules) {
+  for (const entry of compiled.excludes ?? []) {
+    if (entry.some(([key, values]) => typeof tags[key] === 'string' && values.has(tags[key]))) {
+      return null;
+    }
+  }
+  for (const rule of compiled.rules ?? []) {
     let matchedKey = null;
     let matchedValue = null;
     let ok = true;
-    for (const [key, values] of rule.when) {
+    for (const [key, spec] of rule.when) {
       const value = tags[key];
-      if (typeof value !== 'string' || !values.has(value)) {
+      if (typeof value !== 'string' || (!spec.any && !spec.values.has(value))) {
         ok = false;
         break;
       }
@@ -109,12 +134,56 @@ export function classify(tags, rules) {
   return null;
 }
 
-/** Higher = better survivor when two records collide inside the dedupe radius. */
+function splitList(value) {
+  return String(value ?? '')
+    .split(';')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+/**
+ * Alternate names for the record's `x` (search only): `alt_name`, `old_name`,
+ * `official_name` and a different `name`, cleaned, Latin only, deduped.
+ */
+export function alternateNames(tags, displayName) {
+  const seen = new Set([fold(displayName)]);
+  const out = [];
+  const raw = [
+    ...splitList(tags.alt_name),
+    ...splitList(tags.old_name),
+    ...splitList(tags.official_name),
+    tags.name,
+  ];
+  for (const r of raw) {
+    if (!r) continue;
+    const name = cleanName(r);
+    if (!name) continue;
+    const key = fold(name);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(name);
+  }
+  return out;
+}
+
+/** The feature's address text, used for locality mining and the address vote. */
+export function addressText(tags) {
+  const parts = [];
+  for (const key of ['addr:full', 'addr:street', 'addr:place', 'addr:suburb', 'addr:neighbourhood']) {
+    const v = collapseSpace(tags[key] ?? '');
+    if (v) parts.push(v);
+  }
+  return parts.length > 0 ? parts.join(', ') : null;
+}
+
+/** Higher = better survivor when two records collide inside the merge radius. */
 function richness(tags, polygon) {
   let r = polygon ? 4 : 0;
   if (tags['addr:suburb']) r += 2;
   if (tags['addr:neighbourhood']) r += 2;
   if (tags['addr:street']) r += 1;
+  if (tags['addr:full']) r += 1;
+  if (tags.wikidata) r += 2;
   if (tags.name && tags['name:en']) r += 1;
   r += Math.min(tags.tagCount ?? 0, 8) * 0.25;
   return r;
@@ -153,13 +222,13 @@ function scan(pbfPath, handlers) {
 }
 
 /** Pass A: candidate relations plus every multipolygon/boundary relation. */
-function passRelations(pbfPath, stats, readTags, rules) {
+function passRelations(pbfPath, stats, readTags, compiled) {
   const rels = new Map();
   scan(pbfPath, {
     onRelation(id, strings, ks, vs, n, roles, memids, mtypes, nMembers) {
       stats.relationsScanned += 1;
       const tags = readTags(strings, ks, vs, n);
-      const cls = tags ? classify(tags, rules) : null;
+      const cls = tags ? classify(tags, compiled) : null;
       const isAreaType = tags?.type ? REL_AREA_TYPES.has(tags.type) : false;
       if (!cls && !isAreaType) return;
       const memTypes = new Uint8Array(nMembers);
@@ -199,7 +268,7 @@ function collectMembers(rels, candidateIds) {
 }
 
 /** Pass B: candidate ways + geometry for untagged member ways of relations. */
-function passWays(pbfPath, neededWays, stats, readTags, rules) {
+function passWays(pbfPath, neededWays, stats, readTags, compiled) {
   const candidates = [];
   const memberGeom = new Map();
   const refPool = new F64Pool(1 << 20);
@@ -213,7 +282,7 @@ function passWays(pbfPath, neededWays, stats, readTags, rules) {
       let cls = null;
       if (n > 0) {
         tags = readTags(strings, ks, vs, n);
-        if (tags) cls = classify(tags, rules);
+        if (tags) cls = classify(tags, compiled);
       }
       if (!cls && !needed) return;
       const start = refPool.length;
@@ -229,6 +298,9 @@ function passWays(pbfPath, neededWays, stats, readTags, rules) {
           name: cls.name,
           type: cls.type,
           rich: richness(tags, nRefs >= 4),
+          alt: alternateNames(tags, cls.name),
+          addr: addressText(tags),
+          wikidata: Boolean(tags.wikidata),
           addrSuburb: tags['addr:suburb'],
           addrNeigh: tags['addr:neighbourhood'],
           start,
@@ -244,7 +316,7 @@ function passWays(pbfPath, neededWays, stats, readTags, rules) {
 }
 
 /** Pass C: node coordinates (only reserved ids) + tagged node features. */
-function passNodes(pbfPath, { refPool, neededNodes }, stats, readTags, rules) {
+function passNodes(pbfPath, { refPool, neededNodes }, stats, readTags, compiled) {
   const ids = refPool.copySortedUnique();
   const map = new IdMap(ids.length + neededNodes.size);
   for (let i = 0; i < ids.length; i += 1) map.reserve(ids[i]);
@@ -258,7 +330,7 @@ function passNodes(pbfPath, { refPool, neededNodes }, stats, readTags, rules) {
       if (n > 0) {
         const tags = readTags(strings, ks, vs, n);
         if (tags) {
-          const cls = classify(tags, rules);
+          const cls = classify(tags, compiled);
           if (cls) {
             stats.candidateNodes += 1;
             nodeFeatures.push({
@@ -268,6 +340,9 @@ function passNodes(pbfPath, { refPool, neededNodes }, stats, readTags, rules) {
               name: cls.name,
               type: cls.type,
               rich: richness(tags, false),
+              alt: alternateNames(tags, cls.name),
+              addr: addressText(tags),
+              wikidata: Boolean(tags.wikidata),
               addrSuburb: tags['addr:suburb'],
               addrNeigh: tags['addr:neighbourhood'],
               lat,
@@ -368,6 +443,73 @@ function resolveRelation(rel, rels, memberGeom, refPool, map, scratch) {
   return null;
 }
 
+/** Square metres in one squared degree of the lat/lon grid (cos-lat scaled). */
+const M2_PER_DEG2 = METERS_PER_DEG_LAT * METERS_PER_DEG_LAT;
+
+/** Join member ways into closed rings and return their total area in m². */
+function relationAreaM2(rel, rels, memberGeom, refPool, map, scratch) {
+  const ways = [];
+  const visited = new Set([rel.id]);
+  const queue = [rel];
+  while (queue.length > 0) {
+    const cur = queue.shift();
+    for (let i = 0; i < cur.memIds.length; i += 1) {
+      const t = cur.memTypes[i];
+      const mid = cur.memIds[i];
+      if (t === 1) {
+        const geom = memberGeom.get(mid);
+        if (!geom) continue;
+        const ids = new Array(geom.len);
+        for (let j = 0; j < geom.len; j += 1) ids[j] = refPool.arr[geom.start + j];
+        ways.push(ids);
+      } else if (t === 2 && !visited.has(mid)) {
+        visited.add(mid);
+        const nested = rels.get(mid);
+        if (nested) queue.push(nested);
+      }
+    }
+  }
+
+  // Stitch ways into chains by matching endpoints.
+  const chains = [];
+  for (const ids of ways) {
+    let cur = ids;
+    for (let i = 0; i < chains.length; ) {
+      const c = chains[i];
+      if (c[c.length - 1] === cur[0]) {
+        cur = c.concat(cur.slice(1));
+        chains.splice(i, 1);
+        i = 0;
+      } else if (cur[cur.length - 1] === c[0]) {
+        cur = cur.concat(c.slice(1));
+        chains.splice(i, 1);
+        i = 0;
+      } else {
+        i += 1;
+      }
+    }
+    chains.push(cur);
+  }
+
+  let area2Sum = 0;
+  for (const chain of chains) {
+    if (chain.length < 4 || chain[0] !== chain[chain.length - 1]) continue;
+    const pts = scratch.ensure(chain.length);
+    let n = 0;
+    for (const id of chain) {
+      const c = map.get(id);
+      if (!c) continue;
+      pts[2 * n] = c.lat;
+      pts[2 * n + 1] = c.lon;
+      n += 1;
+    }
+    if (n < 4) continue;
+    const c = centroidOfPoints(pts, n);
+    if (c) area2Sum += Math.abs(c.area2);
+  }
+  return (area2Sum / 2) * M2_PER_DEG2;
+}
+
 function pushIfInIndia(features, feature, indiaBbox, stats) {
   if (!insideBbox(feature.lat, feature.lon, indiaBbox)) {
     stats.droppedOutsideIndia += 1;
@@ -379,18 +521,26 @@ function pushIfInIndia(features, feature, indiaBbox, stats) {
 /**
  * Run the three passes and return every candidate feature with coordinates.
  *
- * @param {{pbfPath:string, indiaBbox?:number[], rules:Array<object>, log?:object}} opts
+ * @param {{pbfPath:string, indiaBbox?:number[], rules:Array<object>,
+ *          exclude?:Array<object>, log?:object}} opts
  * @returns {{features:Array<object>, stats:object}}
  */
-export function extractFeatures({ pbfPath, indiaBbox = [6, 68, 38, 98], rules, log = null }) {
+export function extractFeatures({
+  pbfPath,
+  indiaBbox = [6, 68, 38, 98],
+  rules,
+  exclude = [],
+  log = null,
+}) {
   const stats = newStats();
-  const compiled = compileRules(rules);
+  const compiled = compileRules(rules, exclude);
   const readTags = makeTagReader(compiled.wantedKeys);
   log?.info(
-    `extract rules: ${compiled.rules.length} active, keeping tag keys: ${compiled.wantedKeys.join(', ')}`,
+    `extract rules: ${compiled.rules.length} active, ${compiled.excludes.length} exclude group(s), ` +
+      `keeping tag keys: ${compiled.wantedKeys.join(', ')}`,
   );
 
-  const rels = passRelations(pbfPath, stats, readTags, compiled.rules);
+  const rels = passRelations(pbfPath, stats, readTags, compiled);
   log?.info(
     `pass A (relations): scanned ${stats.relationsScanned}, candidates ${stats.candidateRelations}, kept ${rels.size}`,
   );
@@ -405,7 +555,7 @@ export function extractFeatures({ pbfPath, indiaBbox = [6, 68, 38, 98], rules, l
     neededWays,
     stats,
     readTags,
-    compiled.rules,
+    compiled,
   );
   log?.info(
     `pass B (ways): scanned ${stats.waysScanned}, candidates ${stats.candidateWays}, member-only ways ${stats.memberWaysStored}`,
@@ -416,7 +566,7 @@ export function extractFeatures({ pbfPath, indiaBbox = [6, 68, 38, 98], rules, l
     { refPool, neededNodes },
     stats,
     readTags,
-    compiled.rules,
+    compiled,
   );
   log?.info(
     `pass C (nodes): scanned ${stats.nodesScanned}, coords kept ${map.size}, node features ${nodeFeatures.length}`,
@@ -452,11 +602,15 @@ export function extractFeatures({ pbfPath, indiaBbox = [6, 68, 38, 98], rules, l
         name: cand.name,
         type: cand.type,
         rich: cand.rich,
+        alt: cand.alt,
+        addr: cand.addr,
+        wikidata: cand.wikidata,
         addrSuburb: cand.addrSuburb,
         addrNeigh: cand.addrNeigh,
         lat: c.lat,
         lon: c.lon,
         polygon: closed,
+        areaM2: closed ? (Math.abs(c.area2) / 2) * M2_PER_DEG2 : 0,
       },
       indiaBbox,
       stats,
@@ -479,10 +633,14 @@ export function extractFeatures({ pbfPath, indiaBbox = [6, 68, 38, 98], rules, l
         name: rel.cls.name,
         type: rel.cls.type,
         rich: richness(rel.tags, true),
+        alt: alternateNames(rel.tags, rel.cls.name),
+        addr: addressText(rel.tags),
+        wikidata: Boolean(rel.tags.wikidata),
         addrSuburb: rel.tags['addr:suburb'],
         addrNeigh: rel.tags['addr:neighbourhood'],
         lat: c.lat,
         lon: c.lon,
+        areaM2: relationAreaM2(rel, rels, memberGeom, refPool, map, scratch),
         polygon: c.polygon,
       },
       indiaBbox,

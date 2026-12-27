@@ -98,6 +98,34 @@ export class GridIndex {
   }
 
   /**
+   * Every inserted point within `radiusM` of (lat, lon), as
+   * `{ item, lat, lon, distM }` entries (unsorted).
+   */
+  near(lat, lon, radiusM) {
+    if (this.size === 0) return [];
+    const dLat = radiusM / METERS_PER_DEG_LAT;
+    const cosLat = Math.max(0.01, Math.cos(lat * DEG));
+    const dLon = dLat / cosLat;
+    const cy0 = Math.floor((lat - dLat) / this.cell);
+    const cy1 = Math.floor((lat + dLat) / this.cell);
+    const cx0 = Math.floor((lon - dLon) / this.cell);
+    const cx1 = Math.floor((lon + dLon) / this.cell);
+    const out = [];
+    for (let cy = cy0; cy <= cy1; cy += 1) {
+      for (let cx = cx0; cx <= cx1; cx += 1) {
+        const bucket = this.cells.get(this._k(cy, cx));
+        if (!bucket) continue;
+        for (let i = 0; i < bucket.length; i += 1) {
+          const cand = bucket[i];
+          const d = haversineM(lat, lon, cand.lat, cand.lon);
+          if (d <= radiusM) out.push({ item: cand.item, lat: cand.lat, lon: cand.lon, distM: d });
+        }
+      }
+    }
+    return out;
+  }
+
+  /**
    * @param {object} opts { maxDistM, filter, maxRadiusDeg }
    * @returns {{item:any, lat:number, lon:number, distM:number}|null}
    */

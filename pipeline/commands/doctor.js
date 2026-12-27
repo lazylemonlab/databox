@@ -86,39 +86,40 @@ export async function runDoctor(flags) {
 
   // 4. Local build output -------------------------------------------------
   const outDir = path.resolve(strFlag(flags, 'dist', path.join(REPO_ROOT, 'dist')));
-  const manifestPath = path.join(outDir, 'manifest.json');
-  let manifest = null;
-  if (!fileExists(manifestPath)) {
+  const latestPath = path.join(outDir, 'latest.json');
+  if (!fileExists(latestPath)) {
     line(
       'warn',
       'dist',
-      'no manifest.json yet',
+      'no latest.json yet',
       'Run a build: node pipeline/index.js build --pbf <file> --city pune',
     );
   } else {
     try {
-      manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-      const versionDir = path.join(outDir, manifest.version);
-      const partial = manifest.partial ? `, partial (city=${manifest.city_filter})` : '';
-      line(
-        'pass',
-        'dist',
-        `manifest ${manifest.version}: ${formatInt(manifest.counts?.records ?? 0)} records, ` +
-          `${formatInt(manifest.counts?.objects ?? 0)} objects${partial}`,
-      );
-      if (!fs.existsSync(versionDir)) {
-        line('fail', 'dist files', `${manifest.version}/ is missing`, 'Rebuild: the manifest points at files that do not exist.');
+      const latest = JSON.parse(fs.readFileSync(latestPath, 'utf8'));
+      const indexAbs = path.join(outDir, ...String(latest.index ?? '').split('/'));
+      if (!fileExists(indexAbs)) {
+        line('fail', 'dist files', `${latest.index} is missing`, 'Rebuild: latest.json points at an index that does not exist.');
       } else {
-        const missing = (manifest.objects ?? []).filter(
-          (o) => !fileExists(path.join(outDir, ...o.key.split('/'))),
+        const index = JSON.parse(fs.readFileSync(indexAbs, 'utf8'));
+        const total = (index.cities ?? []).reduce((sum, c) => sum + (c.count ?? 0), 0);
+        const partial = index.partial ? `, partial (city=${index.city_filter})` : '';
+        line(
+          'pass',
+          'dist',
+          `release ${index.release}: ${formatInt(total)} records, ` +
+            `${formatInt((index.cities ?? []).length)} city file(s)${partial}`,
         );
-        if (missing.length === 0) line('pass', 'dist files', `${manifest.objects.length} objects present`);
+        const missing = (index.cities ?? []).filter(
+          (c) => !fileExists(path.join(outDir, ...String(c.file).split('/'))),
+        );
+        if (missing.length === 0) line('pass', 'dist files', `${(index.cities ?? []).length} city file(s) present`);
         else {
-          line('fail', 'dist files', `${missing.length} object(s) missing (e.g. ${missing[0].key})`, 'Rebuild or restore dist/.');
+          line('fail', 'dist files', `${missing.length} city file(s) missing (e.g. ${missing[0].file})`, 'Rebuild or restore dist/.');
         }
       }
     } catch (err) {
-      line('fail', 'dist', `manifest.json is not valid JSON: ${err.message}`, 'Delete dist/ and rebuild.');
+      line('fail', 'dist', `latest.json/index.json is not valid JSON: ${err.message}`, 'Delete dist/ and rebuild.');
     }
   }
 
@@ -147,22 +148,28 @@ export async function runDoctor(flags) {
   if (wantR2 && missingVars.length === 0) {
     try {
       const client = R2Client.fromEnv();
-      const remote = await client.getObject('manifest.json');
+      const remote = await client.getObject('latest.json');
       if (!remote) {
-        line('pass', 'r2 remote', `bucket "${client.bucket}" reachable, no manifest.json published yet`);
+        line('pass', 'r2 remote', `bucket "${client.bucket}" reachable, no latest.json published yet`);
       } else {
-        const parsed = JSON.parse(remote.body.toString('utf8'));
-        line(
-          'pass',
-          'r2 remote',
-          `manifest ${parsed.version}, ${formatInt(parsed.counts?.records ?? 0)} records, ` +
-            `${formatInt((parsed.objects ?? []).length)} objects`,
-        );
-        if (parsed.partial) {
+        const latest = JSON.parse(remote.body.toString('utf8'));
+        let detail = `latest.json -> release ${latest.release}`;
+        let partial = false;
+        let cityFilter = null;
+        const ri = latest.index ? await client.getObject(latest.index) : null;
+        if (ri) {
+          const index = JSON.parse(ri.body.toString('utf8'));
+          const total = (index.cities ?? []).reduce((sum, c) => sum + (c.count ?? 0), 0);
+          detail += `, ${formatInt(total)} records, ${formatInt((index.cities ?? []).length)} city file(s)`;
+          partial = Boolean(index.partial);
+          cityFilter = index.city_filter;
+        }
+        line('pass', 'r2 remote', detail);
+        if (partial) {
           line(
             'warn',
             'r2 remote',
-            `the published manifest is a partial (--city ${parsed.city_filter}) build`,
+            `the published release is a partial (--city ${cityFilter}) build`,
             'Publish a full build when you are ready: drop --city and upload again.',
           );
         }
@@ -180,7 +187,7 @@ export async function runDoctor(flags) {
   // 7. Public read URL (optional) ----------------------------------------
   const publicUrl = strFlag(flags, 'url', process.env.DATABOX_PUBLIC_URL ?? null);
   if (publicUrl) {
-    const target = `${publicUrl.replace(/\/+$/, '')}/manifest.json`;
+    const target = `${publicUrl.replace(/\/+$/, '')}/latest.json`;
     try {
       const res = await fetch(target, { signal: AbortSignal.timeout(20_000) });
       if (res.ok) line('pass', 'public url', `${target} -> ${res.status}`);

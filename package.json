@@ -19,6 +19,7 @@
     "validate": "node pipeline/index.js validate",
     "inspect": "node pipeline/index.js inspect",
     "decode": "node pipeline/index.js decode",
+    "audit": "node pipeline/index.js audit",
     "upload": "node pipeline/index.js upload",
     "upload:dry": "node pipeline/index.js upload --dry-run",
     "test": "node --test pipeline/test/"

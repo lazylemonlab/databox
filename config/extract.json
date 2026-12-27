@@ -3,15 +3,29 @@
   "notes": [
     "THE single place that decides which OSM features become records, and what type they carry.",
     "Add, edit or disable a rule here and rebuild; nothing in pipeline/lib/extract.js hardcodes a tag.",
+    "v2: every named feature under the kept categories is extracted (section 4). What survives into",
+    "the published file is decided later by the class filter + score (section 7), not here.",
     "Rule fields:",
     "  id          label shown in reports; must be unique",
-    "  k           \"a\" = area / locality, \"p\" = place (society, apartment, college, ...)",
-    "  when        { \"<osm key>\": [\"<value>\", ...] } - the feature must carry one of these values",
+    "  k           \"a\" = area / locality candidate, \"p\" = place (society, apartment, college, ...)",
+    "  when        { \"<osm key>\": [\"<value>\", ...] } - the feature must carry one of these values;",
+    "              \"*\" means any value of that key",
     "  require     optional list of OSM keys; at least one must be present (AND with `when`)",
     "  nameMatches optional regex (case-insensitive); the feature name must match it",
-    "  t           optional value stored in the record's \"t\"; default is \"<key>=<actual value>\"",
+    "  t           optional value stored in the record's type; default is \"<key>=<actual value>\"",
     "  enabled     optional boolean; set to false to switch a rule off without deleting it",
-    "Rules are tried top to bottom; the first match wins. A feature needs a name or name:en to qualify."
+    "Rules are tried top to bottom; the first match wins. A feature needs a clean Latin name or name:en.",
+    "exclude is checked before any rule: a feature carrying one of these tag values is dropped outright."
+  ],
+  "exclude": [
+    {
+      "amenity": [
+        "atm", "toilets", "parking", "bicycle_parking", "bench", "bus_station", "shelter",
+        "waste_basket", "waste_disposal", "recycling", "drinking_water", "vending_machine"
+      ]
+    },
+    { "highway": ["bus_stop"] },
+    { "landuse": ["farmland", "farmyard"] }
   ],
   "rules": [
     {
@@ -36,41 +50,19 @@
       }
     },
     {
-      "id": "amenity-college",
+      "id": "railway-station",
       "k": "p",
       "when": {
-        "amenity": ["college", "university"]
+        "railway": ["station"]
       }
     },
-    {
-      "id": "landuse-residential",
-      "k": "p",
-      "when": {
-        "landuse": ["residential"]
-      }
-    },
-    {
-      "id": "building-residential",
-      "k": "p",
-      "when": {
-        "building": ["apartments", "residential"]
-      }
-    },
-    {
-      "id": "building-address",
-      "k": "p",
-      "when": {
-        "building": ["yes"]
-      },
-      "require": ["addr:street", "addr:suburb", "addr:neighbourhood"]
-    },
-    {
-      "id": "building-name",
-      "k": "p",
-      "when": {
-        "building": ["yes"]
-      },
-      "nameMatches": "apartment|apts?\\b|residen|society|co-?op\\b|coop\\b|housing|enclave|heights|towers?\\b|villas?\\b|complex\\b|\\bchs\\b|\\bchsl\\b|nagar\\b|colony"
-    }
+    { "id": "amenity", "k": "p", "when": { "amenity": ["*"] } },
+    { "id": "shop", "k": "p", "when": { "shop": ["*"] } },
+    { "id": "leisure", "k": "p", "when": { "leisure": ["*"] } },
+    { "id": "tourism", "k": "p", "when": { "tourism": ["*"] } },
+    { "id": "historic", "k": "p", "when": { "historic": ["*"] } },
+    { "id": "office", "k": "p", "when": { "office": ["*"] } },
+    { "id": "landuse", "k": "p", "when": { "landuse": ["*"] } },
+    { "id": "building", "k": "p", "when": { "building": ["*"] } }
   ]
 }

@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import {
   canonicalName,
   dedupeKey,
+  fold,
   makeAliasContext,
   normalizeName,
   shardKey,
+  stripNonLatin,
 } from '../lib/normalize.js';
 import { loadConfig } from '../lib/config.js';
 
@@ -74,6 +76,25 @@ test('per-city displayName overrides the default name', () => {
   assert.equal(config.byId.get('mumbai').displayName, 'Mumbai');
   // A bucket without an override keeps its default name.
   assert.equal(config.byId.get('delhi').displayName, config.byId.get('delhi').n);
+});
+
+test('stripNonLatin keeps Latin and drops other scripts', () => {
+  assert.equal(stripNonLatin('Wakad'), 'Wakad');
+  assert.equal(stripNonLatin('ओगणज'), '');
+  assert.equal(stripNonLatin('Shree Rang Oasis શ્રી રંગ ઓએસિસ'), 'Shree Rang Oasis');
+});
+
+test('fold normalises for search: case, diacritics, single letters, aliases', () => {
+  const aliases = { shree: 'shri', residancy: 'residency' };
+  assert.equal(fold('D Y Patil College', aliases), 'dy patil college');
+  assert.equal(fold('Shree Residency', aliases), 'shri residency');
+  assert.equal(fold('Shree Residancy', aliases), 'shri residency');
+  assert.equal(fold('Hinjewadi Phase-2', aliases), 'hinjewadi phase 2');
+  assert.equal(fold('Aundh & Baner', aliases), 'aundh and baner');
+  assert.equal(fold('  Éclair  ', aliases), 'eclair');
+  assert.equal(fold('', aliases), '');
+  // no aliases: still folds case, punctuation and single letters
+  assert.equal(fold('P T O'), 'pto');
 });
 
 test('metro buckets win over state fallbacks, smallest bbox wins', () => {
