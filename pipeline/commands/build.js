@@ -9,7 +9,7 @@ import { defaultRelease, writeRelease } from '../lib/emit.js';
 import { writeReport } from '../lib/report.js';
 import { ensureDir, sha256File, writeFileEnsured } from '../lib/fsutil.js';
 import { createLogger, formatBytes, formatInt } from '../lib/log.js';
-import { boolFlag, strFlag } from '../lib/cli.js';
+import { boolFlag, strFlag, UsageError } from '../lib/cli.js';
 
 /**
  * The release currently pointed at by `latest.json` in the output folder, if
@@ -43,10 +43,10 @@ export async function runBuild(flags) {
   const log = createLogger({ quiet, prefix: 'build' });
 
   if (!/^[A-Za-z0-9._-]+$/.test(release)) {
-    throw new Error(`Invalid --release "${release}" (allowed: letters, digits, . _ -)`);
+    throw new UsageError(`Invalid --release "${release}" (allowed: letters, digits, . _ -)`);
   }
   if (!fs.existsSync(pbfPath)) {
-    throw new Error(
+    throw new UsageError(
       `Source PBF not found: ${pbfPath}\n` +
         '  Download it from https://download.geofabrik.de/asia/india-latest.osm.pbf\n' +
         '  and place it in ./data/ (git-ignored), or pass --pbf <path>.',
@@ -55,7 +55,7 @@ export async function runBuild(flags) {
 
   const config = loadConfig();
   if (cityFilter && !config.byId.has(cityFilter)) {
-    throw new Error(
+    throw new UsageError(
       `Unknown --city "${cityFilter}". Known buckets: ${[...config.byId.keys()].join(', ')}`,
     );
   }

@@ -12,6 +12,7 @@
     "databox": "pipeline/index.js"
   },
   "scripts": {
+    "help": "node pipeline/index.js help",
     "doctor": "node pipeline/index.js doctor",
     "doctor:r2": "node pipeline/index.js doctor --r2",
     "build": "node pipeline/index.js build",

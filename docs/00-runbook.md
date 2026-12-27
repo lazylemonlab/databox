@@ -3,16 +3,20 @@
 The one page to follow. `LOCAL` writes only inside `dist/`; `REMOTE WRITE`
 changes what the apps download.
 
+Run from the repo root. npm only forwards flags after `--`, so flags go after
+it: `npm run inspect -- --city pune`. Positional arguments need no `--`:
+`npm run decode dist/`.
+
 | # | command | time | safe to Ctrl+C? |
 |---|---------|------|-----------------|
-| 0 | `node pipeline/index.js doctor` | instant | yes |
-| 1 | `node pipeline/index.js build --pbf data\india-latest.osm.pbf` | ~4 min | yes, just re-run |
-| 2 | `node pipeline/index.js validate` | ~7 s | yes |
-| 3 | `node pipeline/index.js inspect --city pune --grep wakad` | instant | yes |
-| 4 | `node pipeline/index.js doctor --r2` | ~2 s | yes |
-| 5 | `node pipeline/index.js upload --dry-run` | ~5 s | yes |
-| 6 | `node pipeline/index.js upload` | ~1 min | safe, but progress is lost |
-| 7 | `node pipeline/index.js doctor --url $env:DATABOX_PUBLIC_URL` | ~2 s | yes |
+| 0 | `npm run doctor` | instant | yes |
+| 1 | `npm run build -- --pbf data\india-latest.osm.pbf` | ~4 min | yes, just re-run |
+| 2 | `npm run validate` | ~7 s | yes |
+| 3 | `npm run inspect -- --city pune --grep wakad` | instant | yes |
+| 4 | `npm run doctor -- --r2` | ~2 s | yes |
+| 5 | `npm run upload:dry` | ~5 s | yes |
+| 6 | `npm run upload` | ~1 min | safe, but progress is lost |
+| 7 | `npm run doctor -- --url $env:DATABOX_PUBLIC_URL` | ~2 s | yes |
 
 Steps 0-5 change nothing outside `dist/`. **Only step 6 touches R2.**
 
@@ -21,7 +25,7 @@ Steps 0-5 change nothing outside `dist/`. **Only step 6 touches R2.**
 ## 1 - build  `LOCAL`
 
 ```powershell
-node pipeline/index.js build --pbf data\india-latest.osm.pbf
+npm run build -- --pbf data\india-latest.osm.pbf
 ```
 
 - Writes one release `dist\r\<release>\index.json`, the city files `dist\f\`,
@@ -50,7 +54,7 @@ metro, 15 km state — target 90%) and the top 50 major localities.
 ## 2 - validate
 
 ```powershell
-node pipeline/index.js validate
+npm run validate
 ```
 
 Expect `PASS - 9,551,137 checks passed` and exit code 0. Anything else: stop.
@@ -60,9 +64,10 @@ Expect `PASS - 9,551,137 checks passed` and exit code 0. Anything else: stop.
 ## 3 - look at the data
 
 ```powershell
-node pipeline/index.js inspect
-node pipeline/index.js inspect --city pune --grep wakad --limit 10
-node pipeline/index.js inspect --city kl-rest --limit 10
+npm run inspect
+npm run inspect -- --city pune --grep wakad --limit 10
+npm run inspect -- --city kl-rest --limit 10
+npm run decode dist/
 ```
 
 `inspect` with no flags prints the city table (records, areas, places).
@@ -73,7 +78,7 @@ node pipeline/index.js inspect --city kl-rest --limit 10
 ## 4 - prove the credentials
 
 ```powershell
-node pipeline/index.js doctor --r2
+npm run doctor -- --r2
 ```
 
 `PASS  r2 remote - release 2026-12-26-5, 115 cities, 680,476 records` (or
@@ -85,7 +90,7 @@ proven by step 6.
 ## 5 - the upload plan
 
 ```powershell
-node pipeline/index.js upload --dry-run
+npm run upload:dry
 ```
 
 It compares against the published index, so it shows what would really change:
@@ -99,7 +104,7 @@ It compares against the published index, so it shows what would really change:
 ## 6 - upload  `REMOTE WRITE`
 
 ```powershell
-node pipeline/index.js upload
+npm run upload
 ```
 
 Order: new city files, then `r\<release>\index.json`, then **`latest.json`
@@ -114,7 +119,7 @@ Expect `published latest.json -> release 2026-12-26-5` and
 ## 7 - verify from outside
 
 ```powershell
-node pipeline/index.js doctor --url $env:DATABOX_PUBLIC_URL
+npm run doctor -- --url $env:DATABOX_PUBLIC_URL
 curl.exe --compressed "$env:DATABOX_PUBLIC_URL/latest.json"
 ```
 
@@ -126,8 +131,8 @@ curl.exe --compressed "$env:DATABOX_PUBLIC_URL/latest.json"
 |--------------|---------|
 | undo a local build | rebuild, or `Remove-Item dist -Recurse -Force` |
 | recover from an interrupted upload | re-run `upload` (only missing files go up) |
-| roll back a published release | `node pipeline/index.js upload --dist <old dist>` |
-| re-send everything | `upload --force` |
+| roll back a published release | `npm run upload -- --dist <old dist>` |
+| re-send everything | `npm run upload -- --force` |
 
 ## Never run by accident
 

@@ -22,7 +22,7 @@ import { IdMap } from '../lib/idmap.js';
 import { centroidOfPoints, insideBbox } from '../lib/geo.js';
 import { collapseSpace, normalizeName } from '../lib/normalize.js';
 import { createLogger, formatInt } from '../lib/log.js';
-import { boolFlag, strFlag } from '../lib/cli.js';
+import { boolFlag, strFlag, UsageError } from '../lib/cli.js';
 
 const CATEGORY_KEYS = [
   'place', 'amenity', 'shop', 'leisure', 'tourism', 'historic',
@@ -288,10 +288,10 @@ export async function runAudit(flags) {
   const config = loadConfig();
   const bucket = config.byId.get(cityId);
   if (!bucket) {
-    throw new Error(`Unknown --city "${cityId}". Known buckets: ${[...config.byId.keys()].join(', ')}`);
+    throw new UsageError(`Unknown --city "${cityId}". Known buckets: ${[...config.byId.keys()].join(', ')}`);
   }
   if (!fs.existsSync(pbfPath)) {
-    throw new Error(
+    throw new UsageError(
       `Source PBF not found: ${pbfPath}\n` +
         '  Download it from https://download.geofabrik.de/asia/india-latest.osm.pbf\n' +
         '  and place it in ./data/ (git-ignored), or pass --pbf <path>.',

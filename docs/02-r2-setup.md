@@ -57,7 +57,7 @@ DATABOX_PUBLIC_URL=https://pub-1a2b3c4d5e6f.r2.dev
 ## 5. Test it (read-only)
 
 ```powershell
-node pipeline/index.js doctor --r2
+npm run doctor -- --r2
 ```
 
 ```text

@@ -81,18 +81,23 @@ same on both sides.
 
 ## Commands
 
+Run from the repo root. npm only forwards **flags** after `--`, so put flags
+after it: `npm run inspect -- --city pune`. Positional arguments need no `--`:
+`npm run decode dist/`. A missing value or an unknown flag exits 2 with a hint.
+The same commands also work as `node pipeline/index.js <command> [options]`.
+
 | command | what it does |
 |---------|--------------|
-| `node pipeline/index.js doctor` | status report (`--r2` tests the bucket, `--url` the public URL) |
-| `node pipeline/index.js audit --city pune` | profile the source PBF for one city (read-only) |
-| `node pipeline/index.js build --pbf data/india-latest.osm.pbf` | full build into `dist/` (~4 min) |
-| `node pipeline/index.js validate` | acceptance checks; non-zero exit on failure |
-| `node pipeline/index.js inspect --city pune --grep wakad` | look at a city's records |
-| `node pipeline/index.js decode <file-or-dir>` | pretty-printed copy in `readable/` |
-| `node pipeline/index.js upload --dry-run` | print the upload plan |
-| `node pipeline/index.js upload` | publish: city files, then index, then `latest.json` last |
+| `npm run doctor` | status report (`npm run doctor -- --r2` tests the bucket, `--url` the public URL) |
+| `npm run audit -- --city pune` | profile the source PBF for one city (read-only) |
+| `npm run build -- --pbf data/india-latest.osm.pbf` | full build into `dist/` (~4 min) |
+| `npm run validate` | acceptance checks; non-zero exit on failure |
+| `npm run inspect -- --city pune --grep wakad` | look at a city's records |
+| `npm run decode dist/` | pretty-printed copy of every `.json` under `dist/` in `readable/` |
+| `npm run upload:dry` | print the upload plan (`upload --dry-run`) |
+| `npm run upload` | publish: city files, then index, then `latest.json` last |
 
-`npm test` runs the suite. `node pipeline/index.js help` lists every flag.
+`npm test` runs the suite. `npm run help` lists every flag.
 The walkthrough is [docs/00-runbook.md](docs/00-runbook.md).
 
 ---
