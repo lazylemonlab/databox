@@ -80,7 +80,7 @@ export async function runDoctor(flags) {
       'warn',
       'source pbf',
       'no .osm.pbf in ./data',
-      'Download one (see docs/01-local-build.md) or pass --pbf <path>.',
+      'Download one (see docs/00-runbook.md) or pass --pbf <path>.',
     );
   }
 

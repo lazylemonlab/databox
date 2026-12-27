@@ -3,11 +3,12 @@
  * databox CLI
  *
  *   node pipeline/index.js doctor   [--r2] [--url <public-base-url>]
- *   node pipeline/index.js build    --pbf data/india-latest.osm.pbf [--city pune] [--version v2026-12]
- *   node pipeline/index.js validate [--dist dist] [--version v2026-12] [--verbose]
- *   node pipeline/index.js inspect  [--city pune] [--grep wakad] [--shard wa]
+ *   node pipeline/index.js audit    [--pbf data/india-latest.osm.pbf] [--city pune]
+ *   node pipeline/index.js build    --pbf data/india-latest.osm.pbf [--city pune] [--release <id>]
+ *   node pipeline/index.js validate [--dist dist] [--release <id>] [--verbose]
+ *   node pipeline/index.js inspect  [--city pune] [--grep wakad] [--limit 20]
  *   node pipeline/index.js decode   <file-or-dir> [--out readable] [--dist dist]
- *   node pipeline/index.js upload   [--dist dist] [--dry-run] [--prune] [--force]
+ *   node pipeline/index.js upload   [--dist dist] [--dry-run] [--force] [--allow-partial]
  */
 
 import path from 'node:path';
