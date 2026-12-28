@@ -1,202 +1,144 @@
-# 00 - Runbook: what to run, in what order
+# 00 - Runbook
 
-The one page to follow. Every step says how long it takes, what it touches,
-and whether it can be undone.
+The one page to follow. `LOCAL` writes only inside `dist/`; `REMOTE WRITE`
+changes what the apps download.
 
-## Risk labels used in every doc
+Run from the repo root. npm only forwards flags after `--`, so flags go after
+it: `npm run inspect -- --city pune`. Positional arguments need no `--`:
+`npm run decode dist/`.
 
-| label | meaning |
-|-------|---------|
-| `READ-ONLY` | changes nothing; run it as often as you like |
-| `LOCAL` | writes only inside `dist/` on your machine; fixed by rebuilding |
-| `NETWORK READ` | reads from R2; never writes |
-| `REMOTE WRITE` | **changes what the app downloads** |
+| # | command | time | safe to Ctrl+C? |
+|---|---------|------|-----------------|
+| 0 | `npm run doctor` | instant | yes |
+| 1 | `npm run build -- --pbf data\india-latest.osm.pbf` | ~4 min | yes, just re-run |
+| 2 | `npm run validate` | ~7 s | yes |
+| 3 | `npm run inspect -- --city pune --grep wakad` | instant | yes |
+| 4 | `npm run doctor -- --r2` | ~2 s | yes |
+| 5 | `npm run upload:dry` | ~5 s | yes |
+| 6 | `npm run upload` | ~1 min | safe, but progress is lost |
+| 7 | `npm run doctor -- --url $env:DATABOX_PUBLIC_URL` | ~2 s | yes |
 
-## The whole journey
-
-| # | command | label | time | safe to Ctrl+C? |
-|---|---------|-------|------|-----------------|
-| 0 | `node pipeline/index.js doctor` | READ-ONLY | instant | yes |
-| 1 | `node pipeline/index.js build --pbf data\india-latest.osm.pbf` | LOCAL | ~90 s | yes, just re-run |
-| 2 | `node pipeline/index.js validate` | READ-ONLY | ~10 s | yes |
-| 3 | `node pipeline/index.js inspect ...` | READ-ONLY | instant | yes |
-| 4 | `node pipeline/index.js doctor --r2` | NETWORK READ | ~2 s | yes |
-| 5 | `node pipeline/index.js upload --dry-run` | READ-ONLY | ~5 s | yes |
-| 6 | `node pipeline/index.js upload` | **REMOTE WRITE** | 3-6 min | consistent, but progress is lost |
-| 7 | `node pipeline/index.js doctor --url $env:DATABOX_PUBLIC_URL` | NETWORK READ | ~2 s | yes |
-
-Steps 0-5 are free to repeat. **Only step 6 changes the outside world.**
+Steps 0-5 change nothing outside `dist/`. **Only step 6 touches R2.**
 
 ---
 
-## Step 0 - where am I
+## 1 - build  `LOCAL`
 
 ```powershell
-node pipeline/index.js doctor
+npm run build -- --pbf data\india-latest.osm.pbf
 ```
 
-Expect `PASS` for node / config / source pbf and `WARN` for dist /
-r2 credentials / public url on a clean machine.
+- Writes one release `dist\r\<release>\index.json`, the city files `dist\f\`,
+  `dist\latest.json`, `dist\report.md` and `dist\build-report.json`.
+- Release id defaults to today (`YYYY-MM-DD-N`, UTC); pass `--release <id>` to
+  name it yourself. Re-running with a new id keeps the old release folder.
+- `--city pune` builds one bucket only (marks the release `partial`; `upload`
+  refuses it without `--allow-partial`).
+- The build **refuses** a release where a city loses more than 20% of its
+  records against the release `latest.json` points at — `--allow-drop` overrides.
+- Ctrl+C is safe: nothing is published.
+
+Expect the last lines:
+
+```text
+done: 680,476 records (308,129 areas, 372,347 places) in 115 city file(s), 12.7 MB gzipped
+latest: ...\dist\latest.json  index: r\2026-12-26-5\index.json
+```
+
+`dist\report.md` is the build report: per city records / areas (majors) /
+places / sizes / share of places within the coverage radius of a major (3 km
+metro, 15 km state — target 90%) and the top 50 major localities.
 
 ---
 
-## Step 1 - build  `LOCAL`, ~90 s
+## 2 - validate
 
 ```powershell
-node pipeline/index.js build --pbf data\india-latest.osm.pbf
+npm run validate
 ```
 
-- Writes `dist\vYYYY-MM\` (115 buckets) and `dist\manifest.json`.
-- The default version is the current month, `v2026-12`. **It becomes a folder
-  name and a URL segment.**
-- **Re-running with the same version deletes and rewrites that one folder.**
-  Other version folders are left alone.
-- Ctrl+C mid-build is safe: nothing is published, a re-run starts over.
-
-**Check:** the last lines say `done: 404,929 records ...` and `manifest: ...`.
+Expect `PASS - 9,551,137 checks passed` and exit code 0. Anything else: stop.
 
 ---
 
-## Step 2 - validate  `READ-ONLY`, ~10 s
+## 3 - look at the data
 
 ```powershell
-node pipeline/index.js validate
-echo $LASTEXITCODE
+npm run inspect
+npm run inspect -- --city pune --grep wakad --limit 10
+npm run inspect -- --city kl-rest --limit 10
+npm run decode dist/
 ```
 
-Expect `PASS - 4,738,921 checks passed` and exit code `0`.
-Anything else: stop here, see [05-troubleshooting.md](05-troubleshooting.md).
+`inspect` with no flags prints the city table (records, areas, places).
+`dist\report.md` has the per-city detail.
 
 ---
 
-## Step 3 - look at the data before publishing anything  `READ-ONLY`
-
-This is the step where you decide whether the dataset is good enough **and**
-whether the bucket names are the ones you want.
+## 4 - prove the credentials
 
 ```powershell
-node pipeline/index.js inspect
-node pipeline/index.js inspect --city pune --grep wakad --limit 10
-node pipeline/index.js inspect --city pune --shard wa
-node pipeline/index.js inspect --city kl-rest --limit 10
+npm run doctor -- --r2
 ```
 
-Worth checking, in this order:
-
-1. **Totals** - 404,929 records (316,245 areas + 88,684 places) across 115 buckets.
-2. **Counts per bucket** - the `inspect` table. Small buckets are normal
-   (`moradabad` has 1 record); empty buckets are not listed at all.
-3. **Sample names** in 2-3 buckets you know well (Pune, Mumbai, Delhi). Do they
-   look like real localities? Is anything obviously junk?
-4. **Bucket ids** - see the decision table below.
-
-### Decisions that are free now and expensive later
-
-| decision | where | cost before step 6 | cost after step 6 |
-|----------|-------|--------------------|-------------------|
-| bucket ids (`mh-rest` vs `maharashtra-rest`) | `config/cities.json` | edit + rebuild (90 s) | app migration, old shards stay on R2 |
-| bucket bboxes, adding/removing a city | `config/cities.json` | edit + rebuild | new shards, app must re-download |
-| which OSM tags become records | `config/extract.json` | edit + rebuild | record counts change |
-| common spellings and merges | `config/overrides.json` | edit + rebuild | record names change |
-| city display name, city spellings, manual areas/places | `config/cities/<id>.json` | edit + rebuild | names / records change |
-| version name | `--version` | pick any name | n/a |
-
-Changing config = re-run step 1 and step 2. Nothing is published yet, so the
-whole cycle costs 90 seconds and nothing else.
-
-Naming reference (why the folders are called what they are):
-[06-extraction-rules.md](06-extraction-rules.md) sections 2 and 6.
+`PASS  r2 remote - release 2026-12-26-5, 115 cities, 680,476 records` (or
+`no latest.json published yet` on a fresh bucket). Read-only; write access is
+proven by step 6.
 
 ---
 
-## Step 4 - prove the credentials  `NETWORK READ`
+## 5 - the upload plan
 
 ```powershell
-node pipeline/index.js doctor --r2
+npm run upload:dry
 ```
 
-Expect `PASS  r2 remote - bucket "databox" reachable, no manifest.json published yet`.
+It compares against the published index, so it shows what would really change:
 
-This proves **read** access only. Write access is proven by step 6.
+```text
+2/115 city file(s) to upload (1.2 MB), index will be updated, latest will be updated
+```
 
 ---
 
-## Step 5 - the upload plan  `READ-ONLY`, no network
+## 6 - upload  `REMOTE WRITE`
 
 ```powershell
-node pipeline/index.js upload --dry-run
+npm run upload
 ```
 
-Two things to know before you run it:
+Order: new city files, then `r\<release>\index.json`, then **`latest.json`
+last**. Until that last PUT the published release is unchanged. Nothing is
+deleted: old `r\<release>\` folders and the old `v2026-12\` shards stay on R2.
 
-- It prints **one line per object (~13,000 lines)**. To see just the summary:
-
-  ```powershell
-  node pipeline/index.js upload --dry-run | Select-String 'to upload|dry run complete|PARTIAL'
-  ```
-
-- It does **not** contact R2, so it cannot know what is already published: it
-  always lists every object. Read the number as "everything that would be
-  sent", not "what changed".
-
-**Check:** `13257 object(s) to upload (3.8 MB), 0 unchanged, manifest will be updated`.
+Expect `published latest.json -> release 2026-12-26-5` and
+`done - N city file(s) uploaded`.
 
 ---
 
-## Step 6 - upload  `REMOTE WRITE`, 3-6 min
+## 7 - verify from outside
 
 ```powershell
-node pipeline/index.js upload
+npm run doctor -- --url $env:DATABOX_PUBLIC_URL
+curl.exe --compressed "$env:DATABOX_PUBLIC_URL/latest.json"
 ```
-
-**This is the only command that changes what the app can download.**
-
-Order of operations: every shard, then `cities.json`, then **`manifest.json`
-last**. Until that last line, the published dataset is unchanged.
-
-- **Safe to Ctrl+C?** Yes for correctness - the old manifest is still in place -
-  but you lose the progress: the next run starts from zero, because progress is
-  only recorded in the manifest that was never written.
-- **Nothing is deleted** by this command. Old version folders stay on R2.
-- **Check:** `published manifest.json -> version v2026-12` and then
-  `done - 13257 object(s) uploaded, 0 skipped, 0 pruned`.
-
----
-
-## Step 7 - verify from the outside  `NETWORK READ`
-
-```powershell
-node pipeline/index.js doctor --url $env:DATABOX_PUBLIC_URL
-curl.exe --compressed "$env:DATABOX_PUBLIC_URL/v2026-12/pune/wa.json"
-```
-
-Expect `PASS  public url - .../manifest.json -> 200` and a JSON array.
-
----
-
-## After the first publish
-
-The app needs two things: the base URL, and which dataset version to read.
-See "Resolving a shard" in the [README](../README.md) - today the version comes
-either from `<base>/manifest.json` or from a version pinned in app config.
 
 ---
 
 ## Undo / recover
 
-| I want to... | do this | effect |
-|--------------|---------|--------|
-| undo a local build | rebuild, or `Remove-Item dist -Recurse -Force` | local only |
-| recover from an interrupted upload | re-run `upload` | re-sends everything |
-| roll back a published version | keep the old `dist` folder, then `upload --dist <old>` | rewrites `manifest.json` to the old version |
-| delete remote files | `upload --prune` | **permanent**, removes objects the new manifest does not list |
+| I want to... | do this |
+|--------------|---------|
+| undo a local build | rebuild, or `Remove-Item dist -Recurse -Force` |
+| recover from an interrupted upload | re-run `upload` (only missing files go up) |
+| roll back a published release | `npm run upload -- --dist <old dist>` |
+| re-send everything | `npm run upload -- --force` |
 
 ## Never run by accident
 
 | command | why |
 |---------|-----|
 | `upload` without `--dry-run` | publishes to R2 immediately |
-| `upload --prune` | deletes remote objects of previously published versions |
-| `upload --allow-partial` | publishes a single bucket as the whole dataset |
-| `upload --force` | re-sends all 13k objects, slow |
-| `Remove-Item dist -Recurse -Force` | throws away the builds you may want for rollback |
+| `upload --allow-partial` | publishes a single-city build as the whole dataset |
+| `upload --force` | re-sends every city file |
+| `build --allow-drop` | publishes a release where a city lost >20% of its records |

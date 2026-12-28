@@ -17,7 +17,7 @@ import zlib from 'node:zlib';
 import { REPO_ROOT } from '../lib/config.js';
 import { ensureDir, fileExists, walkFiles } from '../lib/fsutil.js';
 import { createLogger, formatBytes } from '../lib/log.js';
-import { boolFlag, strFlag } from '../lib/cli.js';
+import { boolFlag, strFlag, UsageError } from '../lib/cli.js';
 
 const GZIP_MAGIC_0 = 0x1f;
 const GZIP_MAGIC_1 = 0x8b;
@@ -61,12 +61,12 @@ const rel = (p) => path.relative(REPO_ROOT, p) || p;
 export async function runDecode(flags, positional = []) {
   const log = createLogger({ quiet: boolFlag(flags, 'quiet', false), prefix: 'decode' });
   if (positional.length > 1) {
-    throw new Error('decode takes exactly one path (a .json file or a directory).');
+    throw new UsageError('decode takes exactly one path (a .json file or a directory).');
   }
   const input = positional[0] ?? strFlag(flags, 'file', null);
   if (!input) {
-    throw new Error(
-      'Missing input path. Usage: node pipeline/index.js decode <file-or-dir> [--out <dir>] [--dist <dir>]',
+    throw new UsageError(
+      'Missing input path. Usage: npm run decode dist/  (or: npm run decode -- <file-or-dir> [--out <dir>] [--dist <dir>])',
     );
   }
   const abs = path.resolve(input);

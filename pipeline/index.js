@@ -2,54 +2,70 @@
 /**
  * databox CLI
  *
- *   node pipeline/index.js doctor   [--r2] [--url <public-base-url>]
- *   node pipeline/index.js build    --pbf data/india-latest.osm.pbf [--city pune] [--version v2026-12]
- *   node pipeline/index.js validate [--dist dist] [--version v2026-12] [--verbose]
- *   node pipeline/index.js inspect  [--city pune] [--grep wakad] [--shard wa]
- *   node pipeline/index.js decode   <file-or-dir> [--out readable] [--dist dist]
- *   node pipeline/index.js upload   [--dist dist] [--dry-run] [--prune] [--force]
+ *   npm run doctor   -- [--r2] [--url <public-base-url>]
+ *   npm run audit    -- [--pbf data/india-latest.osm.pbf] [--city pune]
+ *   npm run build    -- [--pbf data/india-latest.osm.pbf] [--city pune] [--release <id>]
+ *   npm run validate -- [--dist dist] [--release <id>] [--verbose]
+ *   npm run inspect  -- [--city pune] [--grep wakad] [--limit 20]
+ *   npm run decode dist/                                  (positional: no "--")
+ *   npm run decode   -- <file-or-dir> [--out readable] [--dist dist]
+ *   npm run upload   -- [--dist dist] [--dry-run] [--force] [--allow-partial]
  */
 
 import path from 'node:path';
 import { REPO_ROOT } from './lib/config.js';
 import { loadDotEnv } from './lib/env.js';
-import { parseArgs } from './lib/cli.js';
+import { parseArgs, validateArgs, UsageError } from './lib/cli.js';
 import { runBuild } from './commands/build.js';
 import { runValidate } from './commands/validate.js';
 import { runUpload } from './commands/upload.js';
 import { runDoctor } from './commands/doctor.js';
 import { runInspect } from './commands/inspect.js';
 import { runDecode } from './commands/decode.js';
+import { runAudit } from './commands/audit.js';
 
 const USAGE = `databox - offline India locality dataset pipeline
 
+Run from the repo root. npm only forwards flags after "--", so put flags after
+it: npm run inspect -- --city pune. Positional arguments need no "--":
+npm run decode dist/  The same commands also work as
+"node pipeline/index.js <command> [options]".
+
 Where am I?  (read-only, safe to run any time)
-  node pipeline/index.js doctor   [--r2] [--url <public-base-url>] [--pbf <file>]
-      --r2               also test the R2 connection (reads manifest.json)
+  npm run doctor -- [options]
+      --r2               also test the R2 connection (reads latest.json)
       --url <url>        also test the public read URL (or set DATABOX_PUBLIC_URL)
+      --pbf <file>       source .osm.pbf (default: data/india-latest.osm.pbf)
+
+Profile the source data (read-only)
+  npm run audit -- [options]
+      --pbf <file>       source .osm.pbf (default: data/india-latest.osm.pbf)
+      --city <id>        bucket to profile (default: pune)
+      --names <a,b,c>    locality names to count (default: Wakad,Baner,Pashan,Sutarwadi)
 
 Build locally
-  node pipeline/index.js build    [options]
+  npm run build -- [options]
       --pbf <file>       source .osm.pbf (default: data/india-latest.osm.pbf)
       --out <dir>        output root (default: dist)
-      --version <v>      dataset version (default: vYYYY-MM, UTC)
-      --city <id>        build a single bucket, e.g. --city pune (marks the build "partial")
+      --release <id>     release id (default: YYYY-MM-DD-1, UTC)
+      --city <id>        build a single bucket, e.g. --city pune (marks the release "partial")
+      --allow-drop       allow a city to lose more than 20% of its records vs the last release
       --quiet            only print step lines
 
 Check the result
-  node pipeline/index.js validate [options]
+  npm run validate -- [options]
       --dist <dir>       output root (default: dist)
-      --version <v>      version to check (default: taken from manifest.json)
+      --release <id>     release to check (default: taken from latest.json)
       --verbose          print every passing check
 
-  node pipeline/index.js inspect  [options]
-      --city <id>        list that bucket's shard files
-      --shard <key>      dump one shard (2-char key, or 3-char for a split shard)
+  npm run inspect -- [options]
+      --city <id>        show that city's records (with --grep) or its file
       --grep <text>      show records whose name contains <text>
       --limit <n>        max records to print (default: 20)
 
 Read a file
-  node pipeline/index.js decode   <file-or-dir> [options]
+  npm run decode dist/                 every .json under dist/, mirrored into readable/
+  npm run decode -- <file-or-dir> [options]
       <path>             a .json file (gzipped or plain) or a directory to walk
       --out <dir>        where readable copies go (default: readable)
       --dist <dir>       dist root used to mirror paths (default: dist)
@@ -58,10 +74,10 @@ Read a file
       Existing readable files are overwritten. The input is never modified.
 
 Publish
-  node pipeline/index.js upload   [options]
+  npm run upload:dry                   same as upload -- --dry-run
+  npm run upload -- [options]
       --dry-run          print the upload plan, touch nothing
-      --prune            delete remote objects that are no longer in the manifest
-      --force            re-upload every object even when the sha256 matches
+      --force            re-upload every city file even when the sha256 matches
       --allow-partial    allow publishing a dist/ that was built with --city
       --verbose          log every object
 
@@ -78,6 +94,8 @@ async function main() {
     console.log(USAGE);
     return 0;
   }
+
+  validateArgs(cmd, flags, positional);
 
   switch (cmd) {
     case 'doctor': {
@@ -100,6 +118,10 @@ async function main() {
       await runDecode(flags, positional);
       return 0;
     }
+    case 'audit': {
+      await runAudit(flags);
+      return 0;
+    }
     case 'upload': {
       await runUpload(flags);
       return 0;
@@ -117,6 +139,11 @@ main()
     process.exitCode = code;
   })
   .catch((err) => {
+    if (err instanceof UsageError) {
+      console.error(`\n${err.message}`);
+      process.exitCode = 2;
+      return;
+    }
     console.error(`\n${err?.stack ?? err}`);
     process.exitCode = 1;
   });

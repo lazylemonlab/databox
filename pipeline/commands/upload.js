@@ -1,9 +1,11 @@
 /**
- * `databox upload` - sync ./dist to Cloudflare R2.
+ * `databox upload` - publish a v2 release from ./dist to Cloudflare R2.
  *
- * Only objects whose SHA-256 differs from the manifest already published at
- * the bucket root are uploaded, and manifest.json is always written LAST so a
- * client never sees a manifest pointing at shards that are not there yet.
+ * Uploads, in order: city files, then r/<release>/index.json, then
+ * latest.json LAST, so a client never sees a pointer to files that are not
+ * there yet. Only city files whose sha256 differs from the published index are
+ * uploaded. Old `v2026-12/` shards are left untouched so installed apps keep
+ * working.
  */
 
 import fs from 'node:fs';
@@ -14,115 +16,123 @@ import { fileExists, sha256Hex } from '../lib/fsutil.js';
 import { createLogger, formatBytes, formatInt } from '../lib/log.js';
 import { boolFlag, strFlag } from '../lib/cli.js';
 
-const CONTENT_TYPE = 'application/json; charset=utf-8';
+const JSON_TYPE = 'application/json; charset=utf-8';
 
 export async function runUpload(flags) {
   const outDir = path.resolve(strFlag(flags, 'dist', path.join(REPO_ROOT, 'dist')));
   const dryRun = boolFlag(flags, 'dry-run', false);
-  const prune = boolFlag(flags, 'prune', false);
   const force = boolFlag(flags, 'force', false);
   const verbose = boolFlag(flags, 'verbose', false);
   const concurrency = Math.max(1, Number(strFlag(flags, 'concurrency', '8')) || 8);
   const log = createLogger({ prefix: 'upload' });
 
-  const manifestPath = path.join(outDir, 'manifest.json');
-  if (!fileExists(manifestPath)) {
-    throw new Error(`No manifest.json at ${manifestPath}. Run "npm run build" first.`);
+  const latestPath = path.join(outDir, 'latest.json');
+  if (!fileExists(latestPath)) {
+    throw new Error(`No latest.json at ${latestPath}. Run "npm run build" first.`);
   }
-  const manifestBuf = fs.readFileSync(manifestPath);
-  const manifest = JSON.parse(manifestBuf.toString('utf8'));
-  const objects = manifest.objects ?? [];
-  if (objects.length === 0) throw new Error('manifest.json has no objects to upload');
+  const latestBuf = fs.readFileSync(latestPath);
+  const latest = JSON.parse(latestBuf.toString('utf8'));
+  const indexAbs = path.join(outDir, ...String(latest.index).split('/'));
+  if (!fileExists(indexAbs)) {
+    throw new Error(`latest.json points at ${latest.index}, which is missing.`);
+  }
+  const indexBuf = fs.readFileSync(indexAbs);
+  const index = JSON.parse(indexBuf.toString('utf8'));
 
-  if (manifest.partial && !boolFlag(flags, 'allow-partial', false)) {
+  if (index.partial && !boolFlag(flags, 'allow-partial', false)) {
     if (dryRun) {
       log.warn(
-        `this dist/ is a PARTIAL build (--city ${manifest.city_filter}); a real upload would be refused ` +
-          'unless you pass --allow-partial, because it would replace the published manifest ' +
-          'with a single-bucket dataset',
+        `this release is PARTIAL (--city ${index.city_filter}); a real upload would be refused ` +
+          'unless you pass --allow-partial',
       );
     } else {
       throw new Error(
-        `Refusing to publish a partial build (city_filter=${manifest.city_filter}).\n` +
-          '  This dist/ was produced with --city and would replace the published manifest\n' +
-          '  with a single-bucket dataset. Re-run the build without --city, or pass\n' +
-          '  --allow-partial if that is really what you want.',
+        `Refusing to publish a partial build (city_filter=${index.city_filter}). ` +
+          'Re-run without --city, or pass --allow-partial.',
       );
     }
   }
 
+  const cityObjects = [];
+  let totalBytes = 0;
+  for (const city of index.cities) {
+    const abs = path.join(outDir, ...city.file.split('/'));
+    if (!fileExists(abs)) throw new Error(`index lists ${city.file} but the file is missing: ${abs}`);
+    const buf = fs.readFileSync(abs);
+    if (sha256Hex(buf) !== city.sha256) {
+      throw new Error(`${city.file} changed on disk after the build; rebuild first`);
+    }
+    cityObjects.push({ key: city.file, buf, bytes: buf.length, sha256: city.sha256 });
+    totalBytes += buf.length;
+  }
+
   let client = null;
-  let remoteManifest = null;
+  let remoteLatest = null;
+  let remoteIndex = null;
   if (!dryRun) {
     client = R2Client.fromEnv();
     log.step(`target: r2://${client.bucket} (${client.endpoint})`);
-    const remote = await client.getObject('manifest.json');
-    if (remote) {
+    const rl = await client.getObject('latest.json');
+    if (rl) {
       try {
-        remoteManifest = JSON.parse(remote.body.toString('utf8'));
+        remoteLatest = JSON.parse(rl.body.toString('utf8'));
       } catch {
-        remoteManifest = null;
+        remoteLatest = null;
+      }
+    }
+    if (remoteLatest?.index) {
+      const ri = await client.getObject(remoteLatest.index);
+      if (ri) {
+        try {
+          remoteIndex = JSON.parse(ri.body.toString('utf8'));
+        } catch {
+          remoteIndex = null;
+        }
       }
     }
     log.info(
-      remoteManifest
-        ? `remote manifest: ${remoteManifest.version} (${(remoteManifest.objects ?? []).length} objects)`
-        : 'remote manifest: none yet (first publish)',
+      remoteLatest
+        ? `remote latest: ${remoteLatest.release}${remoteIndex ? ` (${remoteIndex.cities?.length ?? 0} cities)` : ''}`
+        : 'remote latest: none yet (first publish)',
     );
   } else {
     log.step('dry run - nothing will be written to R2');
   }
 
-  const prevByKey = new Map((remoteManifest?.objects ?? []).map((o) => [o.key, o]));
-  const toUpload = [];
-  let skipped = 0;
-  let uploadBytes = 0;
-  for (const obj of objects) {
-    const prev = prevByKey.get(obj.key);
-    if (!force && prev && prev.sha256 === obj.sha256) {
-      skipped += 1;
-      continue;
-    }
-    const abs = path.join(outDir, ...obj.key.split('/'));
-    if (!fileExists(abs)) throw new Error(`Manifest lists ${obj.key} but the file is missing: ${abs}`);
-    toUpload.push(obj);
-    uploadBytes += obj.bytes;
-  }
-
-  const manifestNeedsUpload = force || !remoteManifest || !sameManifest(remoteManifest, manifest);
+  const remoteCitySha = new Map((remoteIndex?.cities ?? []).map((c) => [c.file, c.sha256]));
+  const toUpload = cityObjects.filter((o) => force || remoteCitySha.get(o.key) !== o.sha256);
+  const uploadBytes = toUpload.reduce((sum, o) => sum + o.bytes, 0);
+  const sameIndex = Boolean(remoteIndex) && JSON.stringify(remoteIndex) === JSON.stringify(index);
+  const indexNeeds = force || !sameIndex;
+  const sameLatest =
+    Boolean(remoteLatest) &&
+    remoteLatest.release === latest.release &&
+    remoteLatest.index === latest.index;
+  const latestNeeds = force || !sameLatest;
 
   log.step(
-    `${formatInt(toUpload.length)} object(s) to upload (${formatBytes(uploadBytes)}), ` +
-      `${formatInt(skipped)} unchanged, manifest ${manifestNeedsUpload ? 'will be updated' : 'is up to date'}`,
+    `${formatInt(toUpload.length)}/${formatInt(cityObjects.length)} city file(s) to upload ` +
+      `(${formatBytes(uploadBytes)}), index ${indexNeeds ? 'will be updated' : 'is up to date'}, ` +
+      `latest ${latestNeeds ? 'will be updated' : 'is up to date'}`,
   );
 
   let uploaded = 0;
   let done = 0;
   const total = toUpload.length;
-
-  const putOne = async (obj) => {
-    const abs = path.join(outDir, ...obj.key.split('/'));
-    const buf = fs.readFileSync(abs);
-    if (sha256Hex(buf) !== obj.sha256) {
-      throw new Error(`${obj.key} changed on disk after the build (sha256 mismatch); rebuild first`);
-    }
+  const putCity = async (o) => {
     if (dryRun) {
-      log.info(`would PUT ${obj.key} (${formatInt(buf.length)} bytes)`);
+      log.info(`would PUT ${o.key} (${formatInt(o.bytes)} bytes)`);
     } else {
-      await client.putObject(obj.key, buf, { contentType: CONTENT_TYPE, contentEncoding: 'gzip' });
+      await client.putObject(o.key, o.buf, { contentType: JSON_TYPE, contentEncoding: 'gzip' });
       uploaded += 1;
     }
     done += 1;
-    if (verbose || done % 100 === 0 || done === total) {
-      log.info(`  ${done}/${total} ${obj.key}`);
-    }
+    if (verbose || done % 25 === 0 || done === total) log.info(`  ${done}/${total} ${o.key}`);
   };
 
   if (dryRun) {
-    for (const obj of toUpload) await putOne(obj);
-  } else {
-    // Small worker pool: an all-India build is ~13k objects, and sequential
-    // PUTs would take far longer than the build itself.
+    for (const o of toUpload) await putCity(o);
+  } else if (total > 0) {
     const workers = Math.max(1, Math.min(concurrency, total));
     let next = 0;
     await Promise.all(
@@ -131,58 +141,41 @@ export async function runUpload(flags) {
           const i = next;
           next += 1;
           if (i >= total) return;
-          await putOne(toUpload[i]);
+          await putCity(toUpload[i]);
         }
       }),
     );
   }
 
-  // manifest.json LAST - only after every shard succeeded.
-  if (manifestNeedsUpload) {
-    if (dryRun) {
-      log.info(`would PUT manifest.json (${formatInt(manifestBuf.length)} bytes)`);
-    } else {
-      await client.putObject('manifest.json', manifestBuf, { contentType: CONTENT_TYPE });
-      log.step(`published manifest.json -> version ${manifest.version}`);
+  // index, then latest.json LAST.
+  if (indexNeeds) {
+    if (dryRun) log.info(`would PUT ${latest.index} (${formatInt(indexBuf.length)} bytes)`);
+    else {
+      await client.putObject(latest.index, indexBuf, { contentType: JSON_TYPE });
+      log.step(`uploaded ${latest.index}`);
     }
   }
-
-  // Optional cleanup of objects that existed in the previous manifest only.
-  let pruned = 0;
-  if (prune) {
-    const currentKeys = new Set(objects.map((o) => o.key));
-    const stale = [...prevByKey.keys()].filter((k) => !currentKeys.has(k));
-    for (const key of stale) {
-      if (dryRun) {
-        log.info(`would DELETE ${key}`);
-      } else {
-        await client.deleteObject(key);
-        pruned += 1;
-      }
+  if (latestNeeds) {
+    if (dryRun) log.info(`would PUT latest.json (${formatInt(latestBuf.length)} bytes)`);
+    else {
+      await client.putObject('latest.json', latestBuf, { contentType: JSON_TYPE });
+      log.step(`published latest.json -> release ${latest.release}`);
     }
-    if (stale.length > 0) log.step(`pruned ${formatInt(stale.length)} stale object(s)`);
   }
 
   log.step(
     dryRun
-      ? `dry run complete - ${formatInt(toUpload.length)} object(s) + manifest would be uploaded`
-      : `done - ${formatInt(uploaded)} object(s) uploaded, ${formatInt(skipped)} skipped, ${formatInt(pruned)} pruned`,
+      ? `dry run complete - ${formatInt(toUpload.length)} city file(s) + index + latest would be uploaded`
+      : `done - ${formatInt(uploaded)} city file(s) uploaded`,
   );
 
-  return { dryRun, uploaded, skipped, pruned, toUpload: toUpload.length, bytes: uploadBytes };
-}
-
-/** Compare the meaningful parts of two manifests (ignore generated_at). */
-function sameManifest(a, b) {
-  if (!a || !b) return false;
-  if (a.version !== b.version) return false;
-  const ao = a.objects ?? [];
-  const bo = b.objects ?? [];
-  if (ao.length !== bo.length) return false;
-  for (let i = 0; i < ao.length; i += 1) {
-    if (ao[i].key !== bo[i].key || ao[i].sha256 !== bo[i].sha256 || ao[i].bytes !== bo[i].bytes) {
-      return false;
-    }
-  }
-  return true;
+  return {
+    dryRun,
+    uploaded,
+    cityFiles: cityObjects.length,
+    toUpload: toUpload.length,
+    bytes: uploadBytes,
+    indexNeeds,
+    latestNeeds,
+  };
 }

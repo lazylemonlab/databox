@@ -1,143 +1,104 @@
 # databox
 
-Offline **all-India locality dataset** for the LazyLemon Labs React Native app.
+Offline **all-India locality dataset** for the LazyLemon Labs apps.
 
-OpenStreetMap (`india-latest.osm.pbf`) -> gzipped JSON shards -> Cloudflare R2.
-This repo holds the pipeline only: config, extraction, build, validation,
-publishing. No app code, no backend, no database code.
+OpenStreetMap (`india-latest.osm.pbf`) -> one gzipped JSON file per city -> Cloudflare R2.
+This repo holds the pipeline only: config, extraction, build, validation, publishing.
 
 ```text
 config/cities.json       metro buckets + state fallback buckets (bboxes, default names)
-config/extract.json      which OSM tags become records (the "type" control)
-config/overrides.json    common (all-India) name overrides (Shree/Shri/CHS, ...)
+config/extract.json      which OSM tags become records
+config/pipeline.json     every number: name rules, assignment, major localities, limits
+config/places.json       which places are kept and how they score
+config/brands.json       brand names that keep a place
+config/overrides.json    common (all-India) name overrides (Shree/Shri, CHS, ...)
 config/cities/<id>.json  per-city overrides: display name, spellings, manual areas/places
-pipeline/index.js        CLI: doctor | build | validate | inspect | decode | upload
-pipeline/lib/            zero-dependency PBF reader, extractor, sharder, SigV4 R2 client
-pipeline/commands/       one file per CLI verb
-pipeline/test/           node:test suite + a tiny PBF writer used as a fixture generator
-docs/                    step-by-step guides (build, R2 setup, publish, CI, troubleshooting)
-.github/workflows/       publish-r2.yml.disabled (CI parked; publishing is manual for now)
+pipeline/index.js        CLI: doctor | audit | build | validate | inspect | decode | upload
+pipeline/lib/            PBF reader, extractor, localities, parents, places, emit, report, R2 client
+pipeline/test/           node:test suite (no network, no dependencies)
+docs/                    runbook, config reference, R2 setup
 ```
 
-Nothing generated is ever committed: `dist/`, `data/`, `readable/`,
-`*.osm.pbf`, `*.sqlite`, `*.duckdb` and `.env` are git-ignored. Git holds code,
-config (including per-city overrides) and workflows only.
-
-### Config files
-
-| file | what it controls |
-|------|------------------|
-| `config/cities.json` | buckets: `id`, default display name `n`, `kind`, `bbox` |
-| `config/extract.json` | which OSM tags become records and what `k` / `t` they get |
-| `config/overrides.json` | common name, spelling and dedupe-token overrides |
-| `config/cities/<id>.json` | per-city `displayName`, spellings, `addAreas`, `addPlaces` |
-
-Details: [docs/06-extraction-rules.md](docs/06-extraction-rules.md) and
-[docs/07-city-overrides.md](docs/07-city-overrides.md).
+Nothing generated is committed: `dist/`, `data/`, `readable/`, `*.osm.pbf` and
+`.env` are git-ignored.
 
 ---
 
-## Dataset format
+## Dataset layout on R2
 
 ```text
-manifest.json                    # root, plain JSON, written LAST on every publish
-v2026-12/
-  cities.json                    # gzipped JSON array of buckets
-  pune/
-    wa.json                      # gzipped JSON array: every name starting "wa"
-    at.json
-    sh/                          # only if the "sh" shard exceeded 60 KB gzipped
-      shi.json                   # 3-char split
-  mh-rest/                       # state fallback bucket
-    ...
+latest.json                       # ~70 bytes: { schema, release, index } - written LAST
+r/2026-12-26-5/index.json         # release index: tokenAliases + cities[]
+f/pune-4a75ea01.json              # one gzipped file per city: { schema, city, records }
+f/kl-rest-....json
 ```
 
-`v2026-12/cities.json` (gzipped):
+`index.json` (abridged):
 
 ```json
-[{"id":"pune","n":"Pune & Pimpri-Chinchwad","bbox":[18.35,73.62,18.72,74.05],"split":[]}]
+{ "schema": 2, "release": "2026-12-26-5", "partial": false,
+  "tokenAliases": { "shree": "shri", "apt": "apartments" },
+  "cities": [{ "id": "pune", "name": "Pune", "bbox": [18.35,73.62,18.72,74.05],
+               "center": [18.53,73.8], "file": "f/pune-4a75ea01.json",
+               "bytes": 202877, "count": 10411, "sha256": "..." }] }
 ```
-
-`manifest.json` lists every object (`key`, `sha256`, `bytes`, `encoding`) plus
-`counts`, `per_city`, `source` (pbf name / size / sha256) and `partial`
-(`true` only for a single-bucket `--city` build).
 
 ### Record
 
 ```json
-{"k":"a","n":"Wakad","c":"pune","g":[18.59831,73.76231],"t":"place=suburb"}
-{"k":"p","n":"Shri Residency","c":"pune","a":"Wakad","g":[18.59831,73.76231],"t":"building=apartments"}
+{"k":"a","n":"Wakad","c":"pune","g":[18.59831,73.76231],"s":95}
+{"k":"p","n":"Shri Residency","c":"pune","a":"Wakad","g":[18.59831,73.76231],"x":["Shree Residency"],"s":41}
 ```
 
 | field | meaning |
 |-------|---------|
-| `k` | `"a"` = area / locality, `"p"` = place (society, apartment block, landmark) |
-| `n` | display name, alias-canonicalised at build time |
-| `c` | canonical bucket slug (same as the folder name) |
-| `a` | **only on `"p"`**: parent area name; always present and always resolvable |
-| `g` | `[lat, lon]`, 5 decimals (~1.1 m), always inside India |
-| `t` | source tag: `place=*`, `landuse=residential`, `building=*`, `amenity=college\|university`, `junction=*`, `highway=traffic_signals\|motorway_junction\|mini_roundabout`, `addr:suburb`, `addr:neighbourhood`, or `manual` |
+| `k` | `"a"` = area (locality / suburb / village), `"p"` = place (society, landmark, ...) |
+| `n` | display name |
+| `c` | city id (the index entry's `id`) |
+| `a` | parent area name; absent on a **major** locality (a top-level area) |
+| `g` | `[lat, lon]`, 5 decimals |
+| `x` | optional alternate names (search only) |
+| `s` | score 0..100: areas rank majors, places rank search results |
 
-No GPS columns, no scope columns: every entry is an area or a place, and every
-place carries its parent area. Full rules:
-[docs/06-extraction-rules.md](docs/06-extraction-rules.md).
+Files are stored with `Content-Encoding: gzip`, so `fetch` (React Native,
+browsers), `curl --compressed` and the seed script get plain JSON.
 
-### Resolving a shard in the app (must match `pipeline/lib/normalize.js`)
+### Reading it in an app
 
 ```js
-const key2 = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-                 .toLowerCase().replace(/[^a-z0-9]/g, '')
-                 .padEnd(2, '_').slice(0, 2);          // key3 = same, .slice(0, 3)
-
-const city  = cities.find((c) => c.id === slug);
-const split = city.split.includes(key2);
-
-const url = split
-  ? `${base}/${version}/${slug}/${key2}/${key3}.json`
-  : `${base}/${version}/${slug}/${key2}.json`;
+const latest = await get(`${base}/latest.json`);        // { index }
+const index  = await get(`${base}/${latest.index}`);    // cities + tokenAliases
+const city   = index.cities.find((c) => c.id === 'pune');
+const { records } = await get(`${base}/${city.file}`);  // whole city, cache by sha256
 ```
 
-Shards are stored with `Content-Encoding: gzip`, so any client that honours the
-header (`fetch` in React Native, `curl --compressed`, browsers) gets JSON
-directly. If yours does not decompress, `gunzip` the body yourself.
-
-### Where `version` comes from
-
-`version` is a path segment (`v2026-12`), so the app needs to know it. Two ways
-today:
-
-1. **Pin it in app config** (`base` + `version`). Simple, and you control exactly
-   which dataset a build of the app reads - but a new dataset version means
-   shipping new app config.
-2. **Read `<base>/manifest.json`** and use its `version` field. No app change
-   per publish, but that file is a few MB for all-India (one entry per object),
-   which is heavy on a phone.
-
-A ~60-byte root pointer file (e.g. `latest.json` -> `{"version":"v2026-12"}`)
-would make option 2 cheap. **It is not implemented yet** - decide before the
-first publish if you want it.
+`roomingo-mobile/src/services/placeSearchCore.ts` (copied into `roomingo-web`)
+builds the in-memory search index; it mirrors `pipeline/lib/normalize.js` `fold`
+and the `tokenAliases` from the index, so a query and a record name compare the
+same on both sides.
 
 ---
 
 ## Commands
 
-| command | label | what it does |
-|---------|-------|--------------|
-| `node pipeline/index.js doctor` | READ-ONLY | where am I? status report (+ `--r2`, `--url`) |
-| `node pipeline/index.js build --pbf data/india-latest.osm.pbf` | LOCAL | extract -> shards in `dist/` (+ `--city`, `--version`, `--out`, `--quiet`) |
-| `node pipeline/index.js validate` | READ-ONLY | acceptance checks; non-zero exit on failure |
-| `node pipeline/index.js inspect --city pune --grep wakad` | READ-ONLY | look inside a build (+ `--shard`, `--all`, `--limit`) |
-| `node pipeline/index.js decode dist/v2026-12/pune/wa.json` | LOCAL | write a pretty-printed copy into `readable/` (overwrites; also takes a directory) |
-| `node pipeline/index.js upload --dry-run` | READ-ONLY | print the upload plan, no network |
-| `node pipeline/index.js upload` | **REMOTE WRITE** | publish to R2: shards, then `cities.json`, then `manifest.json` last |
-| `node pipeline/index.js upload --prune` | **REMOTE DELETE** | also delete remote objects the new manifest does not list |
+Run from the repo root. npm only forwards **flags** after `--`, so put flags
+after it: `npm run inspect -- --city pune`. Positional arguments need no `--`:
+`npm run decode dist/`. A missing value or an unknown flag exits 2 with a hint.
+The same commands also work as `node pipeline/index.js <command> [options]`.
 
-`npm test` runs the whole suite (no network, no dependencies).
-`node pipeline/index.js help` prints every flag.
+| command | what it does |
+|---------|--------------|
+| `npm run doctor` | status report (`npm run doctor -- --r2` tests the bucket, `--url` the public URL) |
+| `npm run audit -- --city pune` | profile the source PBF for one city (read-only) |
+| `npm run build -- --pbf data/india-latest.osm.pbf` | full build into `dist/` (~4 min) |
+| `npm run validate` | acceptance checks; non-zero exit on failure |
+| `npm run inspect -- --city pune --grep wakad` | look at a city's records |
+| `npm run decode dist/` | pretty-printed copy of every `.json` under `dist/` in `readable/` |
+| `npm run upload:dry` | print the upload plan (`upload --dry-run`) |
+| `npm run upload` | publish: city files, then index, then `latest.json` last |
 
-Only the last two lines change what the app can download. The ordered
-walkthrough, with timings and "safe to cancel?" for each step, is
-[docs/00-runbook.md](docs/00-runbook.md).
+`npm test` runs the suite. `npm run help` lists every flag.
+The walkthrough is [docs/00-runbook.md](docs/00-runbook.md).
 
 ---
 
@@ -145,14 +106,6 @@ walkthrough, with timings and "safe to cancel?" for each step, is
 
 | doc | read it when |
 |-----|--------------|
-| [docs/00-runbook.md](docs/00-runbook.md) | **start here** - what to run, in what order, and what is safe to cancel |
-| [docs/01-local-build.md](docs/01-local-build.md) | you want a build on your laptop and want to see the output |
-| [docs/02-r2-setup.md](docs/02-r2-setup.md) | you are ready to store the dataset in Cloudflare R2 (no domain needed) |
-| [docs/03-publish.md](docs/03-publish.md) | you want to push a build to R2, verify it, and roll back if needed |
-| [docs/04-github-actions.md](docs/04-github-actions.md) | you want CI to build and publish for you |
-| [docs/05-troubleshooting.md](docs/05-troubleshooting.md) | a step failed and you need to know what to check |
-| [docs/06-extraction-rules.md](docs/06-extraction-rules.md) | you want to change what ends up in the dataset |
-| [docs/07-city-overrides.md](docs/07-city-overrides.md) | you want to rename a city or add/correct records for one city |
-
-Each guide is independent and stops at a checkable milestone, so you never have
-to reach the end to have something useful.
+| [docs/00-runbook.md](docs/00-runbook.md) | **start here** - build, check, publish |
+| [docs/01-config.md](docs/01-config.md) | you want to change what ends up in the dataset |
+| [docs/02-r2-setup.md](docs/02-r2-setup.md) | one-time Cloudflare R2 setup |

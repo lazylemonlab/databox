@@ -1,0 +1,101 @@
+{
+  "schema": 1,
+  "notes": [
+    "Single home for every numeric threshold and weight in the v2 pipeline.",
+    "All values are starting values from the v2 architecture direction; tune here, not in code.",
+    "Consumed by: nameRule + mining + localities (section 5), parents (section 6), dedupe (section 4),",
+    "assignment (section 4), limits (sections 7/8).",
+    "tagWeights.manual is 0.1: a curated addAreas point carries no OSM place tag, so it becomes a",
+    "major locality only on density / mentions, never on the tag alone."
+  ],
+  "nameRule": {
+    "placeSuffixes": [
+      "chowk", "chauk", "phata", "naka", "circle", "junction", "signal",
+      "corner", "bus stop", "flyover", "bridge", "gate"
+    ],
+    "localitySuffixes": ["phase", "stage", "extension"],
+    "baseRadiusM": 3000,
+    "localityBaseRadiusM": 6000
+  },
+  "assignment": {
+    "metroCopyRadiusM": 2000,
+    "centerCellM": 1000
+  },
+  "parents": {
+    "placeLocalityRadiusM": 2000,
+    "placeNearestRadiusM": 1000,
+    "addressVoteRadiusM": 600,
+    "addressVoteMinMentions": 5,
+    "addressVoteMinShare": 0.3,
+    "addressVoteMaxDistanceM": 5000,
+    "nearestMajorRadiusM": 5000
+  },
+  "localities": {
+    "mentionsRadiusM": 5000,
+    "densityRadiusM": 800,
+    "postOfficeRadiusM": 3000,
+    "minMentionsFloor": 5,
+    "minMentionsPerPlace": 0.0005,
+    "baseScoreThreshold": 0.45,
+    "baseScoreFloor": 0.25,
+    "gapSmallM": 500,
+    "gapLargeM": 1200,
+    "gapMentionFactor": 3,
+    "cellSizeM": 1000,
+    "cellMinPlaces": 30,
+    "cellCoverRadiusM": 3000,
+    "coverageTarget": 0.9,
+    "coverageStep": 0.05,
+    "stateGapM": 5000,
+    "stateCoverageRadiusM": 15000,
+    "tagWeights": {
+      "city": 1.0, "town": 1.0, "suburb": 1.0, "quarter": 0.8, "neighbourhood": 0.6,
+      "village": 0.5, "mined": 0.5, "locality": 0.3, "hamlet": 0.1, "manual": 0.1
+    },
+    "weights": { "mentions": 0.5, "density": 0.2, "tag": 0.15, "post": 0.1, "wikidata": 0.05 },
+    "fallbackWeights": { "density": 0.5, "tag": 0.35, "post": 0.1, "wikidata": 0.05 },
+    "fallbackMedianMentions": 3
+  },
+  "mining": {
+    "minSegmentLen": 3,
+    "maxSegmentLen": 40,
+    "minPlaces": 15,
+    "clusterShare": 0.7,
+    "clusterRadiusM": 2000,
+    "roadMinPlaces": 50,
+    "roadSuffixes": ["road", "rd", "street", "st", "marg", "path", "avenue", "lane", "highway", "bypass"],
+    "stripPrefixes": ["near", "opposite", "opp", "behind", "beside", "next to"],
+    "dropPrefixes": [
+      "shop", "flat", "floor", "plot", "survey", "gat", "house", "room", "door",
+      "block", "wing", "building"
+    ],
+    "ignoreSegments": [
+      "india", "maharashtra", "gujarat", "karnataka", "tamil nadu", "telangana", "andhra pradesh",
+      "kerala", "madhya pradesh", "uttar pradesh", "rajasthan", "west bengal", "bihar", "odisha",
+      "punjab", "haryana", "jharkhand", "chhattisgarh", "assam", "uttarakhand", "himachal pradesh",
+      "goa", "tripura", "manipur", "meghalaya", "mizoram", "nagaland", "sikkim", "arunachal pradesh",
+      "delhi", "jammu and kashmir", "ladakh", "puducherry", "chandigarh", "andaman and nicobar islands",
+      "lakshadweep", "dadra and nagar haveli", "daman and diu"
+    ]
+  },
+  "dedupe": {
+    "similarity": 0.85,
+    "placeRadiusM": 200,
+    "areaRadiusM": 1500,
+    "finalRadiusM": 500
+  },
+  "places": {
+    "nearMentionsKeep": 10,
+    "largePolygonM2": 10000,
+    "brandWeight": 1.0,
+    "manualWeight": 1.0,
+    "score": {
+      "class": 30, "bothSources": 20, "nearMentions": 20,
+      "largePolygon": 10, "wikidata": 10, "confidence": 10
+    }
+  },
+  "limits": {
+    "maxPlacesPerCity": 30000,
+    "maxCityDecodedBytes": 8388608
+  }
+}

@@ -15,6 +15,9 @@ export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url
 export const DEFAULT_CITIES_PATH = path.join(REPO_ROOT, 'config', 'cities.json');
 export const DEFAULT_OVERRIDES_PATH = path.join(REPO_ROOT, 'config', 'overrides.json');
 export const DEFAULT_EXTRACT_PATH = path.join(REPO_ROOT, 'config', 'extract.json');
+export const DEFAULT_PIPELINE_PATH = path.join(REPO_ROOT, 'config', 'pipeline.json');
+export const DEFAULT_PLACES_PATH = path.join(REPO_ROOT, 'config', 'places.json');
+export const DEFAULT_BRANDS_PATH = path.join(REPO_ROOT, 'config', 'brands.json');
 export const DEFAULT_CITY_OVERRIDES_DIR = path.join(REPO_ROOT, 'config', 'cities');
 
 function readJson(file) {
@@ -102,13 +105,28 @@ function validateOverrides(raw) {
 function validateExtract(raw) {
   const where = 'config/extract.json';
   if (!isObject(raw)) throw new Error(`${where}: must be a JSON object`);
-  const allowed = new Set(['schema', 'notes', 'rules']);
+  const allowed = new Set(['schema', 'notes', 'rules', 'exclude']);
   for (const key of Object.keys(raw)) {
     if (!allowed.has(key)) throw new Error(`${where}: unknown key "${key}"`);
   }
   checkNotes(raw, where);
   if (!Array.isArray(raw.rules) || raw.rules.length === 0) {
     throw new Error(`${where}: "rules" must be a non-empty array`);
+  }
+  if (raw.exclude !== undefined) {
+    if (!Array.isArray(raw.exclude)) throw new Error(`${where}: exclude must be an array`);
+    raw.exclude.forEach((entry, i) => {
+      const w = `${where} exclude[${i}]`;
+      if (!isObject(entry) || Object.keys(entry).length === 0) {
+        throw new Error(`${w}: must be a non-empty object of { tag: [values] }`);
+      }
+      for (const [key, values] of Object.entries(entry)) {
+        if (!key.trim()) throw new Error(`${w}: empty tag key`);
+        if (!Array.isArray(values) || values.length === 0 || values.some((v) => typeof v !== 'string' || !v)) {
+          throw new Error(`${w}.${key} must be a non-empty array of strings`);
+        }
+      }
+    });
   }
   const seen = new Set();
   raw.rules.forEach((rule, i) => {
@@ -153,6 +171,87 @@ function validateExtract(raw) {
       throw new Error(`${w}: enabled must be true or false`);
     }
   });
+}
+
+function validatePipeline(raw) {
+  const where = 'config/pipeline.json';
+  if (!isObject(raw)) throw new Error(`${where}: must be a JSON object`);
+  checkNotes(raw, where);
+  const nr = raw.nameRule;
+  if (!isObject(nr)) throw new Error(`${where}: nameRule must be an object`);
+  if (!Array.isArray(nr.placeSuffixes) || nr.placeSuffixes.length === 0) {
+    throw new Error(`${where}: nameRule.placeSuffixes must be a non-empty array of strings`);
+  }
+  checkStringList(nr.placeSuffixes, `${where} nameRule.placeSuffixes`);
+  checkStringList(nr.localitySuffixes, `${where} nameRule.localitySuffixes`);
+  if (typeof nr.baseRadiusM !== 'number' || !(nr.baseRadiusM > 0)) {
+    throw new Error(`${where}: nameRule.baseRadiusM must be a positive number`);
+  }
+  const blocks = ['assignment', 'parents', 'localities', 'mining', 'dedupe', 'places', 'limits'];
+  for (const key of blocks) {
+    if (raw[key] !== undefined && !isObject(raw[key])) {
+      throw new Error(`${where}: ${key} must be an object`);
+    }
+  }
+  for (const key of blocks) {
+    const block = raw[key];
+    if (!block) throw new Error(`${where}: missing "${key}" block`);
+    for (const [name, value] of Object.entries(block)) {
+      if (typeof value === 'number' && !(value >= 0)) {
+        throw new Error(`${where}: ${key}.${name} must be a non-negative number`);
+      }
+    }
+  }
+}
+
+function validatePlaces(raw) {
+  const where = 'config/places.json';
+  if (!isObject(raw)) throw new Error(`${where}: must be a JSON object`);
+  const allowed = new Set(['schema', 'notes', 'classes']);
+  for (const key of Object.keys(raw)) {
+    if (!allowed.has(key)) throw new Error(`${where}: unknown key "${key}"`);
+  }
+  checkNotes(raw, where);
+  if (!isObject(raw.classes) || Object.keys(raw.classes).length === 0) {
+    throw new Error(`${where}: "classes" must be a non-empty object`);
+  }
+  for (const [name, cls] of Object.entries(raw.classes)) {
+    const w = `${where} classes.${name}`;
+    if (!isObject(cls)) throw new Error(`${w}: must be an object`);
+    const allowedCls = new Set(['weight', 'types', 'nameMatches']);
+    for (const key of Object.keys(cls)) {
+      if (!allowedCls.has(key)) throw new Error(`${w}: unknown key "${key}"`);
+    }
+    if (cls.weight !== undefined && (typeof cls.weight !== 'number' || !(cls.weight >= 0))) {
+      throw new Error(`${w}: weight must be a non-negative number`);
+    }
+    checkStringList(cls.types, `${w} types`);
+    if (cls.nameMatches !== undefined) {
+      if (typeof cls.nameMatches !== 'string' || !cls.nameMatches) {
+        throw new Error(`${w}: nameMatches must be a non-empty regex string`);
+      }
+      try {
+        new RegExp(cls.nameMatches, 'i');
+      } catch (err) {
+        throw new Error(`${w}: nameMatches is not a valid regex: ${err.message}`);
+      }
+    }
+    if ((cls.types === undefined || cls.types.length === 0) && cls.nameMatches === undefined) {
+      throw new Error(`${w}: needs "types" or "nameMatches"`);
+    }
+  }
+}
+
+function validateBrands(raw) {
+  const where = 'config/brands.json';
+  if (!isObject(raw)) throw new Error(`${where}: must be a JSON object`);
+  const allowed = new Set(['schema', 'notes', 'brands']);
+  for (const key of Object.keys(raw)) {
+    if (!allowed.has(key)) throw new Error(`${where}: unknown key "${key}"`);
+  }
+  checkNotes(raw, where);
+  if (!Array.isArray(raw.brands)) throw new Error(`${where}: "brands" must be an array`);
+  checkStringList(raw.brands, `${where} brands`);
 }
 
 function validateCityOverride(raw, file, indiaBbox) {
@@ -235,6 +334,9 @@ export function loadConfig({
   citiesPath = DEFAULT_CITIES_PATH,
   overridesPath = DEFAULT_OVERRIDES_PATH,
   extractPath = DEFAULT_EXTRACT_PATH,
+  pipelinePath = DEFAULT_PIPELINE_PATH,
+  placesPath = DEFAULT_PLACES_PATH,
+  brandsPath = DEFAULT_BRANDS_PATH,
   cityOverridesDir = DEFAULT_CITY_OVERRIDES_DIR,
 } = {}) {
   const cities = readJson(citiesPath);
@@ -252,6 +354,15 @@ export function loadConfig({
 
   const extractRaw = readJson(extractPath);
   validateExtract(extractRaw);
+
+  const pipelineRaw = readJson(pipelinePath);
+  validatePipeline(pipelineRaw);
+
+  const placesRaw = readJson(placesPath);
+  validatePlaces(placesRaw);
+
+  const brandsRaw = readJson(brandsPath);
+  validateBrands(brandsRaw);
 
   const cityOverrides = new Map();
   if (fs.existsSync(cityOverridesDir)) {
@@ -302,12 +413,26 @@ export function loadConfig({
     return area(a) - area(b);
   });
 
-  const findBucket = (lat, lon) => {
+  // v2 city assignment (section 4): a point inside several metro boxes, or
+  // within `metroCopyRadiusM` of one, is copied into each; a state fallback
+  // only takes points no metro claims.
+  const copyRadiusM = pipelineRaw.assignment?.metroCopyRadiusM ?? 2000;
+  const findBuckets = (lat, lon) => {
+    const metros = [];
     for (let i = 0; i < ordered.length; i += 1) {
-      if (insideBbox(lat, lon, ordered[i].bbox)) return ordered[i];
+      const b = ordered[i];
+      if (b.kind !== 'metro') continue;
+      if (distanceToBboxM(lat, lon, b.bbox) <= copyRadiusM) metros.push(b);
     }
-    return null;
+    if (metros.length > 0) return metros;
+    for (let i = 0; i < ordered.length; i += 1) {
+      const b = ordered[i];
+      if (b.kind === 'state' && insideBbox(lat, lon, b.bbox)) return [b];
+    }
+    return [];
   };
+
+  const findBucket = (lat, lon) => findBuckets(lat, lon)[0] ?? null;
 
   return {
     buckets,
@@ -316,10 +441,26 @@ export function loadConfig({
     aliases,
     overrides: overridesRaw,
     extract: extractRaw,
+    pipeline: pipelineRaw,
+    places: placesRaw,
+    brands: brandsRaw.brands ?? [],
     cityOverrides,
     indiaBbox,
     findBucket,
+    findBuckets,
   };
+}
+
+/** Approximate distance in metres from a point to a [minLat,minLng,maxLat,maxLng] box. */
+function distanceToBboxM(lat, lon, bbox) {
+  const [minLat, minLng, maxLat, maxLng] = bbox;
+  const dLatDeg = lat < minLat ? minLat - lat : lat > maxLat ? lat - maxLat : 0;
+  const dLngDeg = lon < minLng ? minLng - lon : lon > maxLng ? lon - maxLng : 0;
+  if (dLatDeg === 0 && dLngDeg === 0) return 0;
+  const cosLat = Math.cos(lat * Math.PI / 180);
+  const dLatM = dLatDeg * 111320;
+  const dLngM = dLngDeg * 111320 * Math.max(0.01, cosLat);
+  return Math.sqrt(dLatM * dLatM + dLngM * dLngM);
 }
 
 

@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "notes": [
+    "Brand names that keep a place even when it matches no keep class (v2 direction, section 7).",
+    "Matched as whole words on the folded display name (case, punctuation and tokenAliases applied),",
+    "so \"DMart Wakad\" matches \"dmart\" but \"Maxwell\" does not match \"max\".",
+    "Only list names specific enough not to match ordinary building names."
+  ],
+  "brands": [
+    "dmart", "d mart", "decathlon", "zudio", "croma", "reliance digital", "reliance trends",
+    "reliance fresh", "reliance smart", "vijay sales", "big bazaar", "star bazaar", "spencer's",
+    "ikea", "metro cash and carry", "lifestyle", "westside", "pantaloons", "shoppers stop",
+    "tanishq", "titan", "bata", "nike", "adidas", "puma", "levi's", "woodland", "raymond",
+    "mcdonald's", "kfc", "domino's", "pizza hut", "burger king", "starbucks", "cafe coffee day",
+    "chaayos", "haldiram's", "bikanervala", "barbeque nation", "subway", "dunkin",
+    "indian oil", "hindustan petroleum", "bharat petroleum", "shell", "hp petrol", "nayara",
+    "jio", "airtel", "vodafone", "samsung", "oneplus", "mi store",
+    "taj", "marriott", "hilton", "hyatt", "radisson", "novotel", "ibis", "lemon tree"
+  ]
+}

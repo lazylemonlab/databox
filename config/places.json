@@ -1,0 +1,88 @@
+{
+  "schema": 1,
+  "notes": [
+    "Which extracted places survive into the city file (v2 direction, section 7).",
+    "With Overture off a place is kept when it matches a class below, or 10 addresses say",
+    "\"near <name>\", or it is a listed brand (config/brands.json), or its polygon is at least",
+    "places.largePolygonM2 (config/pipeline.json) and not farmland.",
+    "A class matches when the feature type (\"<key>=<value>\" as written by config/extract.json)",
+    "is listed in `types`, or `nameMatches` (case-insensitive regex) tests the display name.",
+    "`weight` feeds the place score: s = classScore * weight + nearMentionsScore * L(near) + ...",
+    "Values here come from the real OSM tags in the India extract (build-report placeTypes)."
+  ],
+  "classes": {
+    "residential": {
+      "weight": 1.0,
+      "types": [
+        "building=apartments", "building=residential", "building=dormitory", "building=terrace",
+        "landuse=residential"
+      ],
+      "nameMatches": "apartment|apts?\\b|residen|society|co-?op\\b|coop\\b|housing|enclave|heights|towers?\\b|villas?\\b|complex\\b|\\bchs\\b|\\bchsl\\b|nagar\\b|colony"
+    },
+    "education": {
+      "weight": 1.0,
+      "types": [
+        "amenity=school", "amenity=college", "amenity=university", "amenity=kindergarten",
+        "amenity=library", "amenity=language_school", "amenity=music_school",
+        "amenity=driving_school", "amenity=childcare",
+        "building=school", "building=college", "building=university", "building=kindergarten",
+        "office=educational_institution"
+      ]
+    },
+    "health": {
+      "weight": 1.0,
+      "types": [
+        "amenity=hospital", "amenity=clinic", "amenity=doctors", "amenity=dentist",
+        "amenity=pharmacy", "amenity=veterinary", "amenity=nursing_home", "amenity=health_post",
+        "building=hospital"
+      ]
+    },
+    "transit": {
+      "weight": 1.0,
+      "types": [
+        "railway=station", "railway=halt", "amenity=bus_station", "amenity=taxi",
+        "amenity=ferry_terminal"
+      ]
+    },
+    "retail": {
+      "weight": 1.0,
+      "types": [
+        "shop=mall", "shop=supermarket", "shop=department_store", "shop=wholesale",
+        "shop=variety_store"
+      ]
+    },
+    "worship": {
+      "weight": 0.8,
+      "types": [
+        "amenity=place_of_worship", "building=temple", "building=church", "building=mosque",
+        "building=shrine"
+      ]
+    },
+    "leisure": {
+      "weight": 0.8,
+      "types": [
+        "leisure=park", "leisure=garden", "leisure=playground", "leisure=pitch",
+        "leisure=sports_centre", "leisure=stadium", "leisure=fitness_centre",
+        "leisure=water_park", "leisure=golf_course", "leisure=nature_reserve",
+        "tourism=attraction", "tourism=theme_park", "tourism=zoo", "tourism=museum",
+        "tourism=viewpoint", "tourism=artwork", "historic=monument", "historic=memorial",
+        "historic=fort", "historic=ruins", "historic=archaeological_site", "amenity=cinema"
+      ]
+    },
+    "office": {
+      "weight": 0.7,
+      "types": [
+        "office=it", "office=company", "office=yes", "office=government",
+        "landuse=commercial", "building=commercial", "building=office"
+      ]
+    },
+    "junction": {
+      "weight": 0.7,
+      "types": [
+        "junction=yes", "junction=roundabout", "junction=mini_roundabout",
+        "highway=traffic_signals", "highway=motorway_junction", "highway=mini_roundabout"
+      ],
+      "nameMatches": "\\b(chowk|chauk|phata|naka|circle|junction|signal|corner|bus stop|flyover|bridge|gate)$"
+    }
+  }
+}
